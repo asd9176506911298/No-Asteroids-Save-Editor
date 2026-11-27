@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -105,7 +105,7 @@ ul.paths{margin:6px 0 0;padding-left:1.1em;font-size:.84rem;color:var(--muted)}
   <header>
     <div class="toprow">
       <h1>No Asteroids Save Editor</h1>
-      <label class="lang"><span data-i="language"></span><select id="lang"></select></label>
+      <div class="row" style="align-items:flex-end;gap:10px"><label class="lang"><span data-i="language"></span><select id="lang"></select></label><button id="theme" type="button" aria-label="Theme" title="Light / Dark" style="min-width:42px;font-size:1.05rem"></button></div>
     </div>
     <p data-i="lead"></p>
     <p class="note" id="uipartial" hidden style="margin:0" data-i="uiPartial"></p>
@@ -673,6 +673,18 @@ ul.paths{margin:6px 0 0;padding-left:1.1em;font-size:.84rem;color:var(--muted)}
     lang=want;$('#lang').value=lang;
   }
 
+  function applyTheme(t){
+    document.documentElement.setAttribute('data-theme',t);
+    $('#theme').textContent=t==='dark'?'\u2600':'\u263E';
+    $('#theme').setAttribute('aria-pressed',t==='dark'?'true':'false');
+  }
+  var theme='dark';
+  try{var st=localStorage.getItem('na-editor-theme');if(st==='light'||st==='dark')theme=st}catch(e){}
+  applyTheme(theme);
+  $('#theme').addEventListener('click',function(){
+    theme=theme==='dark'?'light':'dark';applyTheme(theme);
+    try{localStorage.setItem('na-editor-theme',theme)}catch(e){}
+  });
   initLang();
   renderAll();
   $('#pick').addEventListener('click',function(){$('#file').click()});
