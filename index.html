@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>No Asteroids Save Editor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column workbench. Load a file, tune values by section, put the result back into save.json. */
+:root{
+  --bg:#eceeea;--surface:#ffffff;--surface-2:#f4f6f2;--ink:#1a231e;--muted:#5b6a61;--line:#d3dad4;
+  --accent:#d9480f;--accent-ink:#ffffff;--hazard:#f2c230;--hazard-ink:#1a1a14;--good:#2b8a3e;
+  --warn-bg:#fff4d6;--warn-ink:#5c4300;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI','Noto Sans','Noto Sans TC','Noto Sans SC','Noto Sans JP','Noto Sans KR','PingFang TC','Microsoft JhengHei',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,'Noto Sans','Noto Sans TC','Noto Sans SC','Noto Sans JP','Noto Sans KR','PingFang TC','Microsoft JhengHei',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1512;--surface:#171f1b;--surface-2:#1d2722;--ink:#e6ece8;--muted:#93a49a;--line:#2b3731;
+    --accent:#ff8a3d;--accent-ink:#1a1209;--good:#5fd07a;--warn-bg:#3a2f10;--warn-ink:#f6dc8a;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1512;--surface:#171f1b;--surface-2:#1d2722;--ink:#e6ece8;--muted:#93a49a;--line:#2b3731;
+  --accent:#ff8a3d;--accent-ink:#1a1209;--good:#5fd07a;--warn-bg:#3a2f10;--warn-ink:#f6dc8a;color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.stripe{height:8px;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));background:repeating-linear-gradient(-45deg,var(--hazard) 0 14px,var(--hazard-ink) 14px 28px)}
+header{padding-top:24px;display:flex;flex-direction:column;gap:6px}
+.toprow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--font-head);font-weight:700;font-size:clamp(1.6rem,4.6vw,2.25rem);line-height:1.15;margin:0;text-wrap:balance;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:64ch}
+.lang{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted)}
+select{font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:7px 10px;min-height:38px;max-width:100%}
+h2{font-family:var(--font-head);font-weight:700;font-size:1.05rem;margin:0;letter-spacing:.01em}
+.step{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.step b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--ink);color:var(--bg);font-family:var(--font-mono);font-size:.8rem}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:500;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:8px 14px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{filter:brightness(1.06)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;padding:4px 10px;min-height:30px;font-size:.82rem;color:var(--muted)}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:16px;background:var(--surface-2);display:flex;flex-direction:column;gap:10px}
+.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2))}
+textarea{width:100%;font-family:var(--font-mono);font-size:.78rem;line-height:1.45;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:10px;resize:vertical;min-height:84px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--surface-2);color:var(--muted)}
+.chip strong{color:var(--ink);font-weight:600}
+.banner{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.88rem;background:var(--warn-bg);color:var(--warn-ink)}
+.banner.err{background:color-mix(in srgb,#d6336c 14%,var(--surface));color:var(--ink);border:1px solid color-mix(in srgb,#d6336c 45%,var(--line))}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.group{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:14px 14px 6px;min-width:0}
+.group[data-g="money"]{grid-column:1/-1}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.field label{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.field label span{font-weight:500;overflow-wrap:anywhere}
+.field label code{font-family:var(--font-mono);font-size:.72rem;color:var(--muted)}
+input[type=number]{width:100%;font:inherit;font-family:var(--font-mono);font-size:.88rem;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);padding:6px 8px;min-height:34px;font-variant-numeric:tabular-nums}
+input[type=number].changed{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.field.wide{grid-template-columns:minmax(0,1fr) minmax(140px,200px) auto}
+.max{font-size:.76rem;padding:3px 9px;min-height:30px;color:var(--muted);background:transparent;white-space:nowrap}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:6px 0 12px}
+.checks label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:7px 10px;cursor:pointer;font-size:.88rem;min-width:0}
+.checks label span{overflow-wrap:anywhere}
+.checks input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.checks code{font-family:var(--font-mono);font-size:.7rem;color:var(--muted);margin-left:auto}
+.note{color:var(--muted);font-size:.84rem;margin:2px 0 12px}
+.diff{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:4px;font-family:var(--font-mono);font-size:.82rem}
+.diff li{display:flex;gap:8px;flex-wrap:wrap}
+.diff .from{color:var(--muted);text-decoration:line-through}
+.diff .to{color:var(--accent);font-weight:500}
+.empty{color:var(--muted);font-size:.88rem;margin:0 0 14px}
+details{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+ol.how{margin:12px 0 0;padding-left:1.25em;display:flex;flex-direction:column;gap:8px}
+code,.path{font-family:var(--font-mono);font-size:.8rem;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 6px;word-break:break-all}
+.field label code,.checks code{background:none;border:0;padding:0}
+.why{font-size:.86rem;color:var(--muted);margin:12px 0 0}
+.toast{font-size:.85rem;color:var(--good);min-height:1.3em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+pre.cmd{margin:6px 0 8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--font-mono);font-size:.76rem;white-space:pre-wrap;word-break:break-all}
+ul.paths{margin:6px 0 0;padding-left:1.1em;font-size:.84rem;color:var(--muted)}
+@media (max-width:480px){.field{grid-template-columns:minmax(0,1fr) 84px auto}.field.wide{grid-template-columns:minmax(0,1fr)}.field.wide .row{justify-content:flex-start}section.panel{padding:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+
+<div class="stripe" aria-hidden="true"></div>
+<div class="wrap">
+  <header>
+    <div class="toprow">
+      <h1>No Asteroids Save Editor</h1>
+      <label class="lang"><span data-i="language"></span><select id="lang"></select></label>
+    </div>
+    <p data-i="lead"></p>
+    <p class="note" id="uipartial" hidden style="margin:0" data-i="uiPartial"></p>
+  </header>
+
+  <section class="panel" aria-labelledby="s1">
+    <div class="step"><b>1</b><h2 id="s1" data-i="s1"></h2></div>
+    <div class="drop" id="drop">
+      <div class="row">
+        <button class="primary" id="pick" type="button" data-i="pick"></button>
+        <input class="sr" id="file" type="file" accept=".json,application/json,text/plain" tabindex="-1">
+        <span class="note" style="margin:0" data-i="dropHint"></span>
+      </div>
+      <label for="paste" class="sr" data-i="pasteLabel"></label>
+      <textarea id="paste" spellcheck="false" placeholder='{"v":1,"at":...,"save":{...}}'></textarea>
+      <div class="row"><button id="parse" type="button" data-i="parse"></button><button id="sample" type="button" class="ghost" data-i="sample"></button></div>
+    </div>
+    <div id="msg"></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="s2">
+    <div class="step"><b>2</b><h2 id="s2" data-i="s2"></h2></div>
+    <p class="note" data-i="editNote"></p>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="s3">
+    <div class="step"><b>3</b><h2 id="s3" data-i="s3"></h2></div>
+    <div id="diffbox"></div>
+    <label class="row" style="margin-bottom:10px;gap:8px;align-items:flex-start" id="bumprow">
+      <input type="checkbox" id="bump" checked style="margin-top:4px;accent-color:var(--accent);width:16px;height:16px">
+      <span><span data-i="bump"></span><br><small style="color:var(--muted)" data-i="bumpWhy"></small></span>
+    </label>
+    <label for="out" class="sr" data-i="s3"></label>
+    <textarea id="out" readonly spellcheck="false" style="min-height:120px"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="copy" type="button" data-i="copy"></button>
+      <button id="dl" type="button" data-i="download"></button>
+      
+      <span class="toast" id="toast" role="status"></span>
+    </div>
+    
+    <details id="console" hidden>
+      <summary data-i="consTitle"></summary>
+      <p class="note" style="margin-top:10px" data-i="consNote"></p>
+      <textarea id="cons" readonly spellcheck="false" style="min-height:90px"></textarea>
+      <div class="row" style="margin-top:8px"><button id="copyc" type="button" data-i="copyCmd"></button></div>
+    </details>
+    <details open>
+      <summary data-i="howTitle"></summary>
+      <ol class="how">
+        <li data-ih="how1"></li><li data-ih="how2"></li><li data-ih="how3"></li><li data-ih="how4"></li><li data-ih="how5"></li>
+      </ol>
+      <p class="why" data-i="why"></p>
+      <p class="why" data-i="sync"></p>
+      <p class="why" data-i="restore"></p>
+    </details>
+    <details>
+      <summary data-i="folderTitle"></summary>
+      <p class="note" style="margin-top:12px" data-i="winr"></p>
+      <pre class="cmd" id="pscmd"></pre>
+      <div class="row"><button id="copyps" type="button" data-i="copyCmd"></button></div>
+      <p class="note" style="margin:14px 0 0" data-i="folderPaths"></p>
+      <ul class="paths">
+        <li>Windows: <code>C:\Program Files (x86)\Steam\userdata\&lt;ID&gt;\5527800\remote</code></li>
+        <li>macOS: <code>~/Library/Application Support/Steam/userdata/&lt;ID&gt;/5527800/remote</code></li>
+        <li>Linux: <code>~/.local/share/Steam/userdata/&lt;ID&gt;/5527800/remote</code></li>
+      </ul>
+    </details>
+    <p class="note" style="margin-top:14px" data-i="coop"></p>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $=function(s){return document.querySelector(s)};
+  var NAMES={"ar":{"skill.air.name":"أسطوانات الهواء","skill.cargo.name":"عنبر الشحن","skill.compact.name":"ضاغط الحمولة","skill.jet.name":"حقيبة نفاثة","skill.legs.name":"الحذاء","skill.yield.name":"إثراء","skill.buyers.name":"المشترون","skill.luck.name":"الحظ","skill.tether.name":"حبل السحب","skill.scan.name":"ماسح الخام","skill.lamp.name":"كشاف","skill.phones.name":"سماعات","skill.nav.name":"موجّه الهبوط","skill.hop.name":"الانتقال","skill.power.name":"قوة الضربة","skill.speed.name":"وتيرة الضرب","skill.radius.name":"مدى الضربة","tool.pickaxe.name":"معول","tool.hammer.name":"مطرقة","tool.drill.name":"مثقاب","tool.laser.name":"ليزر","tool.plasma.name":"قاطع بلازما","tool.swarm.name":"سرب صواريخ","tool.lance.name":"رمح","tool.slicer.name":"قطّاعة","gear.shaped.name":"شحنة جوفاء","gear.rig.name":"منصة حفر","gear.quake.name":"شحنة اهتزاز","gear.singularity.name":"تفرّد","gear.beacon.name":"منارة","chargeUp.blast.name":"نصف قطر الانفجار","chargeUp.stock.name":"المخزون","gunUp.caliber.name":"العيار","gunUp.power.name":"القوّة","gunUp.rate.name":"معدّل الإطلاق","gunUp.hold.name":"عنبر شحن السفينة","mat.iron":"حديد نيزكي","mat.nickel":"نيكل","mat.titanium":"تيتانيوم","mat.gold":"ذهب نجمي","mat.ice":"جليد فضائي","mat.crystal":"بلورة فضائية","mat.plasmite":"بلازميت","mat.neutronium":"نيوترونيوم","mat.darkMatter":"مادة مظلمة","mat.antimatter":"مادة مضادة","mat.strange":"مادة غريبة","ui.credits":"الرصيد","lang.name":"العربية","menu.mode.contract":"حسب العقد","menu.mode.relaxed":"بلا استعجال","menu.mode.hard":"صعب"},"de":{"skill.air.name":"Lufttanks","skill.cargo.name":"Laderaum","skill.compact.name":"Verdichter","skill.jet.name":"Jetpack","skill.legs.name":"Stiefel","skill.yield.name":"Aufbereitung","skill.buyers.name":"Abnehmer","skill.luck.name":"Glück","skill.tether.name":"Seil","skill.scan.name":"Mineralscanner","skill.lamp.name":"Suchscheinwerfer","skill.phones.name":"Kopfhörer","skill.nav.name":"Landenavigator","skill.hop.name":"Platzwechsel","skill.power.name":"Schlagkraft","skill.speed.name":"Tempo","skill.radius.name":"Schwung","tool.pickaxe.name":"Spitzhacke","tool.hammer.name":"Vorschlaghammer","tool.drill.name":"Bohrer","tool.laser.name":"Laser","tool.plasma.name":"Plasmaschneider","tool.swarm.name":"Raketenschwarm","tool.lance.name":"Lanze","tool.slicer.name":"Hobel","gear.shaped.name":"Hohlladung","gear.rig.name":"Bohranlage","gear.quake.name":"Rüttelladung","gear.singularity.name":"Singularität","gear.beacon.name":"Peilsender","chargeUp.blast.name":"Sprengradius","chargeUp.stock.name":"Vorrat","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Feuerkraft","gunUp.rate.name":"Feuerrate","gunUp.hold.name":"Schiffsladeraum","mat.iron":"Meteoreisen","mat.nickel":"Nickel","mat.titanium":"Titan","mat.gold":"Sternengold","mat.ice":"Weltraumeis","mat.crystal":"Weltraumkristall","mat.plasmite":"Plasmit","mat.neutronium":"Neutronium","mat.darkMatter":"Dunkle Materie","mat.antimatter":"Antimaterie","mat.strange":"Seltsame Materie","ui.credits":"Guthaben","lang.name":"Deutsch","menu.mode.contract":"Nach Vertrag","menu.mode.relaxed":"Ohne Eile","menu.mode.hard":"Auf die harte Tour"},"en":{"skill.air.name":"Air tanks","skill.cargo.name":"Cargo hold","skill.compact.name":"Compactor","skill.jet.name":"Jetpack","skill.legs.name":"Boots","skill.yield.name":"Refining","skill.buyers.name":"Buyers","skill.luck.name":"Luck","skill.tether.name":"Tether","skill.scan.name":"Mineral scanner","skill.lamp.name":"Searchlight","skill.phones.name":"Headphones","skill.nav.name":"Landing navigator","skill.hop.name":"Hop","skill.power.name":"Hit power","skill.speed.name":"Tempo","skill.radius.name":"Sweep","tool.pickaxe.name":"Pickaxe","tool.hammer.name":"Sledgehammer","tool.drill.name":"Drill","tool.laser.name":"Laser","tool.plasma.name":"Plasma cutter","tool.swarm.name":"Missile swarm","tool.lance.name":"Lance","tool.slicer.name":"Slicer","gear.shaped.name":"Shaped charge","gear.rig.name":"Mining rig","gear.quake.name":"Shaker charge","gear.singularity.name":"Singularity","gear.beacon.name":"Beacon","chargeUp.blast.name":"Blast radius","chargeUp.stock.name":"Stock","gunUp.caliber.name":"Caliber","gunUp.power.name":"Firepower","gunUp.rate.name":"Rate of fire","gunUp.hold.name":"Ship hold","mat.iron":"Meteoric iron","mat.nickel":"Nickel","mat.titanium":"Titanium","mat.gold":"Star gold","mat.ice":"Space ice","mat.crystal":"Space crystal","mat.plasmite":"Plasmite","mat.neutronium":"Neutronium","mat.darkMatter":"Dark matter","mat.antimatter":"Antimatter","mat.strange":"Strange matter","ui.credits":"Balance","lang.name":"English","menu.mode.contract":"By the contract","menu.mode.relaxed":"No rush","menu.mode.hard":"The hard way"},"es-419":{"skill.air.name":"Tanques de aire","skill.cargo.name":"Bodega","skill.compact.name":"Compactador","skill.jet.name":"Jetpack","skill.legs.name":"Botas","skill.yield.name":"Refinado","skill.buyers.name":"Compradores","skill.luck.name":"Suerte","skill.tether.name":"Cable","skill.scan.name":"Escáner de minerales","skill.lamp.name":"Reflector","skill.phones.name":"Audífonos","skill.nav.name":"Navegador de aterrizaje","skill.hop.name":"Salto","skill.power.name":"Fuerza de golpe","skill.speed.name":"Ritmo","skill.radius.name":"Amplitud","tool.pickaxe.name":"Pico","tool.hammer.name":"Mazo","tool.drill.name":"Taladro","tool.laser.name":"Láser","tool.plasma.name":"Cortador de plasma","tool.swarm.name":"Enjambre de misiles","tool.lance.name":"Lanza","tool.slicer.name":"Rebanador","gear.shaped.name":"Carga hueca","gear.rig.name":"Perforadora","gear.quake.name":"Carga vibratoria","gear.singularity.name":"Singularidad","gear.beacon.name":"Baliza","chargeUp.blast.name":"Radio de explosión","chargeUp.stock.name":"Reserva","gunUp.caliber.name":"Calibre","gunUp.power.name":"Potencia de fuego","gunUp.rate.name":"Cadencia","gunUp.hold.name":"Bodega de la nave","mat.iron":"Hierro meteórico","mat.nickel":"Níquel","mat.titanium":"Titanio","mat.gold":"Oro estelar","mat.ice":"Hielo espacial","mat.crystal":"Cristal cósmico","mat.plasmite":"Plasmita","mat.neutronium":"Neutronio","mat.darkMatter":"Materia oscura","mat.antimatter":"Antimateria","mat.strange":"Materia extraña","ui.credits":"Saldo","lang.name":"Español (Latinoamérica)","menu.mode.contract":"Según el contrato","menu.mode.relaxed":"Sin apuro","menu.mode.hard":"Difícil"},"fr":{"skill.air.name":"Bouteilles d’air","skill.cargo.name":"Soute","skill.compact.name":"Compacteur","skill.jet.name":"Jetpack","skill.legs.name":"Bottes","skill.yield.name":"Enrichissement","skill.buyers.name":"Acheteurs","skill.luck.name":"Chance","skill.tether.name":"Câble","skill.scan.name":"Scanner de minerai","skill.lamp.name":"Projecteur","skill.phones.name":"Casque audio","skill.nav.name":"Navigateur d’atterrissage","skill.hop.name":"Déplacement","skill.power.name":"Force de frappe","skill.speed.name":"Cadence","skill.radius.name":"Amplitude","tool.pickaxe.name":"Pioche","tool.hammer.name":"Masse","tool.drill.name":"Perforateur","tool.laser.name":"Laser","tool.plasma.name":"Découpeur plasma","tool.swarm.name":"Essaim de missiles","tool.lance.name":"Lance","tool.slicer.name":"Trancheuse","gear.shaped.name":"Charge creuse","gear.rig.name":"Foreuse","gear.quake.name":"Charge sismique","gear.singularity.name":"Singularité","gear.beacon.name":"Balise","chargeUp.blast.name":"Rayon d’explosion","chargeUp.stock.name":"Réserve","gunUp.caliber.name":"Calibre","gunUp.power.name":"Puissance","gunUp.rate.name":"Cadence de tir","gunUp.hold.name":"Soute du vaisseau","mat.iron":"Fer météoritique","mat.nickel":"Nickel","mat.titanium":"Titane","mat.gold":"Or stellaire","mat.ice":"Glace spatiale","mat.crystal":"Cristal spatial","mat.plasmite":"Plasmite","mat.neutronium":"Neutronium","mat.darkMatter":"Matière noire","mat.antimatter":"Antimatière","mat.strange":"Matière étrange","ui.credits":"Solde","lang.name":"Français","menu.mode.contract":"Selon le contrat","menu.mode.relaxed":"Sans se presser","menu.mode.hard":"À la dure"},"ja":{"skill.air.name":"酸素ボンベ","skill.cargo.name":"積載量","skill.compact.name":"圧縮機","skill.jet.name":"ジェットパック","skill.legs.name":"ブーツ","skill.yield.name":"精錬","skill.buyers.name":"買い手","skill.luck.name":"幸運","skill.tether.name":"ワイヤー","skill.scan.name":"鉱石スキャナー","skill.lamp.name":"サーチライト","skill.phones.name":"ヘッドホン","skill.nav.name":"着陸ナビ","skill.hop.name":"地点移動","skill.power.name":"打撃力","skill.speed.name":"テンポ","skill.radius.name":"振り幅","tool.pickaxe.name":"つるはし","tool.hammer.name":"大槌","tool.drill.name":"ドリル","tool.laser.name":"レーザー","tool.plasma.name":"プラズマトーチ","tool.swarm.name":"誘導ミサイル群","tool.lance.name":"ランス","tool.slicer.name":"スライサー","gear.shaped.name":"成形炸薬","gear.rig.name":"掘削リグ","gear.quake.name":"振動爆薬","gear.singularity.name":"特異点","gear.beacon.name":"ビーコン","chargeUp.blast.name":"爆発半径","chargeUp.stock.name":"携行数","gunUp.caliber.name":"口径","gunUp.power.name":"火力","gunUp.rate.name":"連射速度","gunUp.hold.name":"母船貨物室","mat.iron":"隕鉄","mat.nickel":"ニッケル","mat.titanium":"チタン","mat.gold":"星の黄金","mat.ice":"宇宙氷","mat.crystal":"宇宙クリスタル","mat.plasmite":"プラズマイト","mat.neutronium":"ニュートロニウム","mat.darkMatter":"ダークマター","mat.antimatter":"反物質","mat.strange":"ストレンジ物質","ui.credits":"残高","lang.name":"日本語","menu.mode.contract":"契約どおり","menu.mode.relaxed":"のんびり","menu.mode.hard":"ハード"},"pl":{"skill.air.name":"Butle","skill.cargo.name":"Ładownia","skill.compact.name":"Zagęszczarka","skill.jet.name":"Plecak odrzutowy","skill.legs.name":"Buty","skill.yield.name":"Wzbogacanie","skill.buyers.name":"Kupcy","skill.luck.name":"Szczęście","skill.tether.name":"Lina","skill.scan.name":"Skaner rudy","skill.lamp.name":"Reflektor","skill.phones.name":"Słuchawki","skill.nav.name":"Nawigator lądowania","skill.hop.name":"Przelot","skill.power.name":"Siła uderzenia","skill.speed.name":"Tempo","skill.radius.name":"Zamach","tool.pickaxe.name":"Kilof","tool.hammer.name":"Młot","tool.drill.name":"Wiertło","tool.laser.name":"Laser","tool.plasma.name":"Przecinarka plazmowa","tool.swarm.name":"Rój rakiet","tool.lance.name":"Lanca","tool.slicer.name":"Krajalnica","gear.shaped.name":"Ładunek kumulacyjny","gear.rig.name":"Wiertnica","gear.quake.name":"Ładunek wibracyjny","gear.singularity.name":"Osobliwość","gear.beacon.name":"Nadajnik","chargeUp.blast.name":"Promień wybuchu","chargeUp.stock.name":"Zapas","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Moc","gunUp.rate.name":"Szybkostrzelność","gunUp.hold.name":"Ładownia statku","mat.iron":"Żelazo meteorytowe","mat.nickel":"Nikiel","mat.titanium":"Tytan","mat.gold":"Gwiezdne złoto","mat.ice":"Kosmiczny lód","mat.crystal":"Kosmiczny kryształ","mat.plasmite":"Plazmit","mat.neutronium":"Neutronium","mat.darkMatter":"Ciemna materia","mat.antimatter":"Antymateria","mat.strange":"Materia dziwna","ui.credits":"Konto","lang.name":"Polski","menu.mode.contract":"Zgodnie z kontraktem","menu.mode.relaxed":"Bez pośpiechu","menu.mode.hard":"Trudna gra"},"pt-BR":{"skill.air.name":"Tanques de ar","skill.cargo.name":"Porão","skill.compact.name":"Compactador","skill.jet.name":"Jetpack","skill.legs.name":"Botas","skill.yield.name":"Refino","skill.buyers.name":"Compradores","skill.luck.name":"Sorte","skill.tether.name":"Cabo","skill.scan.name":"Scanner de minerais","skill.lamp.name":"Holofote","skill.phones.name":"Fones de ouvido","skill.nav.name":"Navegador de pouso","skill.hop.name":"Salto","skill.power.name":"Força do golpe","skill.speed.name":"Ritmo","skill.radius.name":"Amplitude","tool.pickaxe.name":"Picareta","tool.hammer.name":"Marreta","tool.drill.name":"Perfuratriz","tool.laser.name":"Laser","tool.plasma.name":"Cortador de plasma","tool.swarm.name":"Enxame de mísseis","tool.lance.name":"Lança","tool.slicer.name":"Fatiador","gear.shaped.name":"Carga oca","gear.rig.name":"Sonda","gear.quake.name":"Carga vibratória","gear.singularity.name":"Singularidade","gear.beacon.name":"Sinalizador","chargeUp.blast.name":"Raio da explosão","chargeUp.stock.name":"Reserva","gunUp.caliber.name":"Calibre","gunUp.power.name":"Poder de fogo","gunUp.rate.name":"Cadência","gunUp.hold.name":"Porão da nave","mat.iron":"Ferro meteórico","mat.nickel":"Níquel","mat.titanium":"Titânio","mat.gold":"Ouro estelar","mat.ice":"Gelo espacial","mat.crystal":"Cristal espacial","mat.plasmite":"Plasmita","mat.neutronium":"Neutrônio","mat.darkMatter":"Matéria escura","mat.antimatter":"Antimatéria","mat.strange":"Matéria estranha","ui.credits":"Saldo","lang.name":"Português (Brasil)","menu.mode.contract":"Pelo contrato","menu.mode.relaxed":"Sem pressa","menu.mode.hard":"Difícil"},"ru":{"skill.air.name":"Баллоны","skill.cargo.name":"Трюм","skill.compact.name":"Уплотнитель","skill.jet.name":"Джетпак","skill.legs.name":"Ботинки","skill.yield.name":"Обогащение","skill.buyers.name":"Покупатели","skill.luck.name":"Удача","skill.tether.name":"Трос","skill.scan.name":"Сканер руды","skill.lamp.name":"Прожектор","skill.phones.name":"Наушники","skill.nav.name":"Навигатор посадки","skill.hop.name":"Перелёт","skill.power.name":"Сила удара","skill.speed.name":"Темп","skill.radius.name":"Размах","tool.pickaxe.name":"Кирка","tool.hammer.name":"Молот","tool.drill.name":"Бур","tool.laser.name":"Лазер","tool.plasma.name":"Плазменный резак","tool.swarm.name":"Ракетный рой","tool.lance.name":"Копьё","tool.slicer.name":"Плоскорез","gear.shaped.name":"Кумулятивный заряд","gear.rig.name":"Буровая установка","gear.quake.name":"Виброзаряд","gear.singularity.name":"Сингулярность","gear.beacon.name":"Маяк","chargeUp.blast.name":"Радиус взрыва","chargeUp.stock.name":"Запас","gunUp.caliber.name":"Калибр","gunUp.power.name":"Мощность","gunUp.rate.name":"Скорострельность","gunUp.hold.name":"Трюм корабля","mat.iron":"Метеоритное железо","mat.nickel":"Никель","mat.titanium":"Титан","mat.gold":"Звёздное золото","mat.ice":"Космический лёд","mat.crystal":"Космический кристалл","mat.plasmite":"Плазмит","mat.neutronium":"Нейтроний","mat.darkMatter":"Тёмная материя","mat.antimatter":"Антиматерия","mat.strange":"Странная материя","ui.credits":"Счёт","lang.name":"Русский","menu.mode.contract":"По контракту","menu.mode.relaxed":"Без спешки","menu.mode.hard":"На пределе"},"zh-CN":{"skill.air.name":"氧气瓶","skill.cargo.name":"货舱","skill.compact.name":"压实机","skill.jet.name":"喷气背包","skill.legs.name":"靴子","skill.yield.name":"精炼","skill.buyers.name":"买家","skill.luck.name":"幸运","skill.tether.name":"绳索","skill.scan.name":"矿石扫描仪","skill.lamp.name":"探照灯","skill.phones.name":"耳机","skill.nav.name":"着陆导航仪","skill.hop.name":"转场","skill.power.name":"打击力度","skill.speed.name":"频率","skill.radius.name":"范围","tool.pickaxe.name":"矿镐","tool.hammer.name":"大锤","tool.drill.name":"电钻","tool.laser.name":"激光器","tool.plasma.name":"等离子切割器","tool.swarm.name":"导弹蜂群","tool.lance.name":"长矛","tool.slicer.name":"切片器","gear.shaped.name":"聚能炸药","gear.rig.name":"钻机","gear.quake.name":"振动炸药","gear.singularity.name":"奇点","gear.beacon.name":"信标","chargeUp.blast.name":"爆炸半径","chargeUp.stock.name":"携带量","gunUp.caliber.name":"口径","gunUp.power.name":"火力","gunUp.rate.name":"射速","gunUp.hold.name":"飞船货舱","mat.iron":"陨铁","mat.nickel":"镍","mat.titanium":"钛","mat.gold":"星金","mat.ice":"太空冰","mat.crystal":"太空水晶","mat.plasmite":"等离子石","mat.neutronium":"中子素","mat.darkMatter":"暗物质","mat.antimatter":"反物质","mat.strange":"奇异物质","ui.credits":"余额","lang.name":"简体中文","menu.mode.contract":"按合同","menu.mode.relaxed":"不着急","menu.mode.hard":"高难度"},"uk":{"skill.air.name":"Повітряні балони","skill.cargo.name":"Трюм","skill.compact.name":"Ущільнювач","skill.jet.name":"Реактивний ранець","skill.legs.name":"Черевики","skill.yield.name":"Збагачення","skill.buyers.name":"Покупці","skill.luck.name":"Удача","skill.tether.name":"Трос","skill.scan.name":"Сканер руди","skill.lamp.name":"Прожектор","skill.phones.name":"Навушники","skill.nav.name":"Навігатор посадки","skill.hop.name":"Переліт","skill.power.name":"Сила удару","skill.speed.name":"Темп","skill.radius.name":"Розмах","tool.pickaxe.name":"Кирка","tool.hammer.name":"Кувалда","tool.drill.name":"Дриль","tool.laser.name":"Лазер","tool.plasma.name":"Плазмовий різак","tool.swarm.name":"Ракетний рій","tool.lance.name":"Спис","tool.slicer.name":"Плоскоріз","gear.shaped.name":"Кумулятивний заряд","gear.rig.name":"Автобур","gear.quake.name":"Віброзаряд","gear.singularity.name":"Сингулярність","gear.beacon.name":"Маяк","chargeUp.blast.name":"Радіус вибуху","chargeUp.stock.name":"Запас","gunUp.caliber.name":"Калібр","gunUp.power.name":"Вогнева міць","gunUp.rate.name":"Скорострільність","gunUp.hold.name":"Трюм корабля","mat.iron":"Метеоритне залізо","mat.nickel":"Нікель","mat.titanium":"Титан","mat.gold":"Зоряне золото","mat.ice":"Космічний лід","mat.crystal":"Космічний кристал","mat.plasmite":"Плазміт","mat.neutronium":"Нейтроній","mat.darkMatter":"Темна матерія","mat.antimatter":"Антиматерія","mat.strange":"Дивна матерія","ui.credits":"Рахунок","lang.name":"Українська","menu.mode.contract":"За контрактом","menu.mode.relaxed":"Без поспіху","menu.mode.hard":"На межі"},"tr":{"skill.air.name":"Hava tüpleri","skill.cargo.name":"Ambar","skill.compact.name":"Sıkıştırıcı","skill.jet.name":"Jet çantası","skill.legs.name":"Botlar","skill.yield.name":"Zenginleştirme","skill.buyers.name":"Alıcılar","skill.luck.name":"Şans","skill.tether.name":"Halat","skill.scan.name":"Cevher tarayıcısı","skill.lamp.name":"Projektör","skill.phones.name":"Kulaklık","skill.nav.name":"İniş navigatörü","skill.hop.name":"Yer değiştirme","skill.power.name":"Vuruş gücü","skill.speed.name":"Vuruş hızı","skill.radius.name":"Savurma","tool.pickaxe.name":"Kazma","tool.hammer.name":"Balyoz","tool.drill.name":"Matkap","tool.laser.name":"Lazer","tool.plasma.name":"Plazma kesici","tool.swarm.name":"Füze sürüsü","tool.lance.name":"Mızrak","tool.slicer.name":"Dilimleyici","gear.shaped.name":"Delici patlayıcı","gear.rig.name":"Sondaj makinesi","gear.quake.name":"Sarsıntı patlayıcısı","gear.singularity.name":"Tekillik","gear.beacon.name":"İşaretçi","chargeUp.blast.name":"Patlama yarıçapı","chargeUp.stock.name":"Stok","gunUp.caliber.name":"Kalibre","gunUp.power.name":"Ateş gücü","gunUp.rate.name":"Atış hızı","gunUp.hold.name":"Gemi ambarı","mat.iron":"Göktaşı demiri","mat.nickel":"Nikel","mat.titanium":"Titanyum","mat.gold":"Yıldız altını","mat.ice":"Uzay buzu","mat.crystal":"Uzay kristali","mat.plasmite":"Plazmit","mat.neutronium":"Nötronyum","mat.darkMatter":"Karanlık madde","mat.antimatter":"Antimadde","mat.strange":"Acayip madde","ui.credits":"Bakiye","lang.name":"Türkçe","menu.mode.contract":"Sözleşmeye göre","menu.mode.relaxed":"Acele yok","menu.mode.hard":"Zor"},"ko":{"skill.air.name":"산소통","skill.cargo.name":"화물칸","skill.compact.name":"압축기","skill.jet.name":"제트팩","skill.legs.name":"부츠","skill.yield.name":"정제","skill.buyers.name":"구매자","skill.luck.name":"행운","skill.tether.name":"안전줄","skill.scan.name":"광석 스캐너","skill.lamp.name":"탐조등","skill.phones.name":"헤드폰","skill.nav.name":"착륙 내비게이터","skill.hop.name":"이동 비행","skill.power.name":"타격력","skill.speed.name":"템포","skill.radius.name":"범위","tool.pickaxe.name":"곡괭이","tool.hammer.name":"해머","tool.drill.name":"드릴","tool.laser.name":"레이저","tool.plasma.name":"플라즈마 커터","tool.swarm.name":"군집 미사일","tool.lance.name":"랜스","tool.slicer.name":"슬라이서","gear.shaped.name":"성형 폭약","gear.rig.name":"시추기","gear.quake.name":"진동 폭약","gear.singularity.name":"특이점","gear.beacon.name":"비콘","chargeUp.blast.name":"폭발 반경","chargeUp.stock.name":"적재량","gunUp.caliber.name":"구경","gunUp.power.name":"화력","gunUp.rate.name":"연사력","gunUp.hold.name":"모선 화물칸","mat.iron":"운석 철","mat.nickel":"니켈","mat.titanium":"티타늄","mat.gold":"별의 금","mat.ice":"우주 얼음","mat.crystal":"우주 수정","mat.plasmite":"플라즈마이트","mat.neutronium":"뉴트로늄","mat.darkMatter":"암흑 물질","mat.antimatter":"반물질","mat.strange":"스트레인지 물질","ui.credits":"잔액","lang.name":"한국어","menu.mode.contract":"계약대로","menu.mode.relaxed":"천천히","menu.mode.hard":"어려움"},"it":{"skill.air.name":"Bombole","skill.cargo.name":"Stiva","skill.compact.name":"Compattatore","skill.jet.name":"Jetpack","skill.legs.name":"Stivali","skill.yield.name":"Arricchimento","skill.buyers.name":"Acquirenti","skill.luck.name":"Fortuna","skill.tether.name":"Cavo","skill.scan.name":"Scanner di minerali","skill.lamp.name":"Faro","skill.phones.name":"Cuffie","skill.nav.name":"Navigatore di atterraggio","skill.hop.name":"Balzo","skill.power.name":"Forza del colpo","skill.speed.name":"Ritmo","skill.radius.name":"Ampiezza","tool.pickaxe.name":"Piccone","tool.hammer.name":"Mazza","tool.drill.name":"Trapano","tool.laser.name":"Laser","tool.plasma.name":"Taglierina al plasma","tool.swarm.name":"Sciame di missili","tool.lance.name":"Lancia","tool.slicer.name":"Affettatrice","gear.shaped.name":"Carica cava","gear.rig.name":"Trivella","gear.quake.name":"Carica vibrante","gear.singularity.name":"Singolarità","gear.beacon.name":"Segnalatore","chargeUp.blast.name":"Raggio d’esplosione","chargeUp.stock.name":"Scorta","gunUp.caliber.name":"Calibro","gunUp.power.name":"Potenza di fuoco","gunUp.rate.name":"Cadenza di tiro","gunUp.hold.name":"Stiva della nave","mat.iron":"Ferro meteorico","mat.nickel":"Nichel","mat.titanium":"Titanio","mat.gold":"Oro stellare","mat.ice":"Ghiaccio spaziale","mat.crystal":"Cristallo spaziale","mat.plasmite":"Plasmite","mat.neutronium":"Neutronio","mat.darkMatter":"Materia oscura","mat.antimatter":"Antimateria","mat.strange":"Materia strana","ui.credits":"Saldo","lang.name":"Italiano","menu.mode.contract":"Da contratto","menu.mode.relaxed":"Senza fretta","menu.mode.hard":"Difficile"},"es":{"skill.air.name":"Tanques de aire","skill.cargo.name":"Bodega","skill.compact.name":"Compactador","skill.jet.name":"Jetpack","skill.legs.name":"Botas","skill.yield.name":"Refinado","skill.buyers.name":"Compradores","skill.luck.name":"Suerte","skill.tether.name":"Cable","skill.scan.name":"Escáner de minerales","skill.lamp.name":"Reflector","skill.phones.name":"Auriculares","skill.nav.name":"Navegador de aterrizaje","skill.hop.name":"Salto","skill.power.name":"Fuerza de golpe","skill.speed.name":"Ritmo","skill.radius.name":"Amplitud","tool.pickaxe.name":"Pico","tool.hammer.name":"Mazo","tool.drill.name":"Taladro","tool.laser.name":"Láser","tool.plasma.name":"Cortador de plasma","tool.swarm.name":"Enjambre de misiles","tool.lance.name":"Lanza","tool.slicer.name":"Rebanador","gear.shaped.name":"Carga hueca","gear.rig.name":"Perforadora","gear.quake.name":"Carga vibratoria","gear.singularity.name":"Singularidad","gear.beacon.name":"Baliza","chargeUp.blast.name":"Radio de explosión","chargeUp.stock.name":"Reserva","gunUp.caliber.name":"Calibre","gunUp.power.name":"Potencia de fuego","gunUp.rate.name":"Cadencia","gunUp.hold.name":"Bodega de la nave","mat.iron":"Hierro meteórico","mat.nickel":"Níquel","mat.titanium":"Titanio","mat.gold":"Oro estelar","mat.ice":"Hielo espacial","mat.crystal":"Cristal cósmico","mat.plasmite":"Plasmita","mat.neutronium":"Neutronio","mat.darkMatter":"Materia oscura","mat.antimatter":"Antimateria","mat.strange":"Materia extraña","ui.credits":"Saldo","lang.name":"Español (España)","menu.mode.contract":"Según el contrato","menu.mode.relaxed":"Sin prisa","menu.mode.hard":"Difícil"},"cs":{"skill.air.name":"Tlakové láhve","skill.cargo.name":"Náklad","skill.compact.name":"Lis","skill.jet.name":"Jetpack","skill.legs.name":"Boty","skill.yield.name":"Obohacování","skill.buyers.name":"Odběratelé","skill.luck.name":"Štěstí","skill.tether.name":"Lano","skill.scan.name":"Skener rudy","skill.lamp.name":"Reflektor","skill.phones.name":"Sluchátka","skill.nav.name":"Přistávací navigátor","skill.hop.name":"Přelet","skill.power.name":"Síla úderu","skill.speed.name":"Tempo","skill.radius.name":"Rozmach","tool.pickaxe.name":"Krumpáč","tool.hammer.name":"Kladivo","tool.drill.name":"Vrtačka","tool.laser.name":"Laser","tool.plasma.name":"Plazmový řezák","tool.swarm.name":"Raketový roj","tool.lance.name":"Kopí","tool.slicer.name":"Kráječ","gear.shaped.name":"Kumulativní nálož","gear.rig.name":"Vrtná souprava","gear.quake.name":"Vibrační nálož","gear.singularity.name":"Singularita","gear.beacon.name":"Maják","chargeUp.blast.name":"Poloměr výbuchu","chargeUp.stock.name":"Zásoba","gunUp.caliber.name":"Ráže","gunUp.power.name":"Výkon","gunUp.rate.name":"Kadence","gunUp.hold.name":"Náklad lodi","mat.iron":"Meteoritické železo","mat.nickel":"Nikl","mat.titanium":"Titan","mat.gold":"Hvězdné zlato","mat.ice":"Kosmický led","mat.crystal":"Kosmický krystal","mat.plasmite":"Plazmit","mat.neutronium":"Neutronium","mat.darkMatter":"Temná hmota","mat.antimatter":"Antihmota","mat.strange":"Podivná hmota","ui.credits":"Účet","lang.name":"Čeština","menu.mode.contract":"Podle smlouvy","menu.mode.relaxed":"Beze spěchu","menu.mode.hard":"Těžká hra"},"id":{"skill.air.name":"Tabung udara","skill.cargo.name":"Palka kargo","skill.compact.name":"Pemadat","skill.jet.name":"Jetpack","skill.legs.name":"Sepatu bot","skill.yield.name":"Pemurnian","skill.buyers.name":"Pembeli","skill.luck.name":"Keberuntungan","skill.tether.name":"Tali","skill.scan.name":"Pemindai bijih","skill.lamp.name":"Lampu sorot","skill.phones.name":"Headphone","skill.nav.name":"Navigator pendaratan","skill.hop.name":"Pindah","skill.power.name":"Daya pukul","skill.speed.name":"Tempo","skill.radius.name":"Ayunan","tool.pickaxe.name":"Beliung","tool.hammer.name":"Palu godam","tool.drill.name":"Bor","tool.laser.name":"Laser","tool.plasma.name":"Pemotong plasma","tool.swarm.name":"Kawanan rudal","tool.lance.name":"Tombak","tool.slicer.name":"Pengiris","gear.shaped.name":"Peledak terarah","gear.rig.name":"Rig tambang","gear.quake.name":"Peledak getar","gear.singularity.name":"Singularitas","gear.beacon.name":"Suar","chargeUp.blast.name":"Radius ledakan","chargeUp.stock.name":"Stok","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Daya tembak","gunUp.rate.name":"Laju tembak","gunUp.hold.name":"Palka kapal","mat.iron":"Besi meteor","mat.nickel":"Nikel","mat.titanium":"Titanium","mat.gold":"Emas bintang","mat.ice":"Es antariksa","mat.crystal":"Kristal antariksa","mat.plasmite":"Plasmit","mat.neutronium":"Neutronium","mat.darkMatter":"Materi gelap","mat.antimatter":"Antimateri","mat.strange":"Materi aneh","ui.credits":"Saldo","lang.name":"Bahasa Indonesia","menu.mode.contract":"Sesuai kontrak","menu.mode.relaxed":"Santai saja","menu.mode.hard":"Sulit"},"nl":{"skill.air.name":"Luchtflessen","skill.cargo.name":"Laadruim","skill.compact.name":"Compactor","skill.jet.name":"Jetpack","skill.legs.name":"Laarzen","skill.yield.name":"Veredeling","skill.buyers.name":"Kopers","skill.luck.name":"Geluk","skill.tether.name":"Kabel","skill.scan.name":"Ertsscanner","skill.lamp.name":"Zoeklicht","skill.phones.name":"Koptelefoon","skill.nav.name":"Landingsnavigator","skill.hop.name":"Verplaatsen","skill.power.name":"Slagkracht","skill.speed.name":"Tempo","skill.radius.name":"Zwaai","tool.pickaxe.name":"Houweel","tool.hammer.name":"Moker","tool.drill.name":"Boor","tool.laser.name":"Laser","tool.plasma.name":"Plasmasnijder","tool.swarm.name":"Raketzwerm","tool.lance.name":"Lans","tool.slicer.name":"Schaaf","gear.shaped.name":"Holle lading","gear.rig.name":"Boorinstallatie","gear.quake.name":"Schoklading","gear.singularity.name":"Singulariteit","gear.beacon.name":"Baken","chargeUp.blast.name":"Explosieradius","chargeUp.stock.name":"Voorraad","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Vuurkracht","gunUp.rate.name":"Vuursnelheid","gunUp.hold.name":"Scheepsruim","mat.iron":"Meteorietijzer","mat.nickel":"Nikkel","mat.titanium":"Titanium","mat.gold":"Stergoud","mat.ice":"Ruimte-ijs","mat.crystal":"Ruimtekristal","mat.plasmite":"Plasmiet","mat.neutronium":"Neutronium","mat.darkMatter":"Donkere materie","mat.antimatter":"Antimaterie","mat.strange":"Vreemde materie","ui.credits":"Saldo","lang.name":"Nederlands","menu.mode.contract":"Volgens contract","menu.mode.relaxed":"Geen haast","menu.mode.hard":"Zwaar"},"hu":{"skill.air.name":"Légtartályok","skill.cargo.name":"Raktér","skill.compact.name":"Tömörítő","skill.jet.name":"Jetpack","skill.legs.name":"Csizma","skill.yield.name":"Dúsítás","skill.buyers.name":"Vevők","skill.luck.name":"Szerencse","skill.tether.name":"Kötél","skill.scan.name":"Ércszkenner","skill.lamp.name":"Reflektor","skill.phones.name":"Fejhallgató","skill.nav.name":"Leszállási navigátor","skill.hop.name":"Átrepülés","skill.power.name":"Ütőerő","skill.speed.name":"Tempó","skill.radius.name":"Lendület","tool.pickaxe.name":"Csákány","tool.hammer.name":"Pöröly","tool.drill.name":"Fúró","tool.laser.name":"Lézer","tool.plasma.name":"Plazmavágó","tool.swarm.name":"Rakétaraj","tool.lance.name":"Lándzsa","tool.slicer.name":"Szeletelő","gear.shaped.name":"Kumulatív töltet","gear.rig.name":"Fúróállvány","gear.quake.name":"Rázótöltet","gear.singularity.name":"Szingularitás","gear.beacon.name":"Jeladó","chargeUp.blast.name":"Robbanási sugár","chargeUp.stock.name":"Készlet","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Tűzerő","gunUp.rate.name":"Tűzgyorsaság","gunUp.hold.name":"Hajóraktér","mat.iron":"Meteorvas","mat.nickel":"Nikkel","mat.titanium":"Titán","mat.gold":"Csillagarany","mat.ice":"Űrjég","mat.crystal":"Űrkristály","mat.plasmite":"Plazmit","mat.neutronium":"Neutrónium","mat.darkMatter":"Sötét anyag","mat.antimatter":"Antianyag","mat.strange":"Ritka anyag","ui.credits":"Egyenleg","lang.name":"Magyar","menu.mode.contract":"Szerződés szerint","menu.mode.relaxed":"Ráérősen","menu.mode.hard":"Nehéz"},"pt":{"skill.air.name":"Garrafas de ar","skill.cargo.name":"Porão","skill.compact.name":"Compactador","skill.jet.name":"Jetpack","skill.legs.name":"Botas","skill.yield.name":"Refinação","skill.buyers.name":"Compradores","skill.luck.name":"Sorte","skill.tether.name":"Cabo","skill.scan.name":"Scanner de minerais","skill.lamp.name":"Holofote","skill.phones.name":"Auscultadores","skill.nav.name":"Navegador de aterragem","skill.hop.name":"Salto","skill.power.name":"Força do golpe","skill.speed.name":"Ritmo","skill.radius.name":"Amplitude","tool.pickaxe.name":"Picareta","tool.hammer.name":"Marreta","tool.drill.name":"Perfuradora","tool.laser.name":"Laser","tool.plasma.name":"Cortador de plasma","tool.swarm.name":"Enxame de mísseis","tool.lance.name":"Lança","tool.slicer.name":"Fatiador","gear.shaped.name":"Carga oca","gear.rig.name":"Sonda","gear.quake.name":"Carga sísmica","gear.singularity.name":"Singularidade","gear.beacon.name":"Sinalizador","chargeUp.blast.name":"Raio da explosão","chargeUp.stock.name":"Reserva","gunUp.caliber.name":"Calibre","gunUp.power.name":"Poder de fogo","gunUp.rate.name":"Cadência","gunUp.hold.name":"Porão da nave","mat.iron":"Ferro meteórico","mat.nickel":"Níquel","mat.titanium":"Titânio","mat.gold":"Ouro estelar","mat.ice":"Gelo espacial","mat.crystal":"Cristal espacial","mat.plasmite":"Plasmite","mat.neutronium":"Neutrónio","mat.darkMatter":"Matéria escura","mat.antimatter":"Antimatéria","mat.strange":"Matéria estranha","ui.credits":"Saldo","lang.name":"Português (Portugal)","menu.mode.contract":"Pelo contrato","menu.mode.relaxed":"Sem pressa","menu.mode.hard":"Difícil"},"sv":{"skill.air.name":"Lufttankar","skill.cargo.name":"Lastrum","skill.compact.name":"Komprimator","skill.jet.name":"Jetpack","skill.legs.name":"Kängor","skill.yield.name":"Förädling","skill.buyers.name":"Köpare","skill.luck.name":"Tur","skill.tether.name":"Lina","skill.scan.name":"Mineralskanner","skill.lamp.name":"Strålkastare","skill.phones.name":"Hörlurar","skill.nav.name":"Landningsnavigator","skill.hop.name":"Hopp","skill.power.name":"Slagkraft","skill.speed.name":"Tempo","skill.radius.name":"Svep","tool.pickaxe.name":"Hacka","tool.hammer.name":"Slägga","tool.drill.name":"Borr","tool.laser.name":"Laser","tool.plasma.name":"Plasmaskärare","tool.swarm.name":"Missilsvärm","tool.lance.name":"Lans","tool.slicer.name":"Hyvel","gear.shaped.name":"Riktad laddning","gear.rig.name":"Borrigg","gear.quake.name":"Skakladdning","gear.singularity.name":"Singularitet","gear.beacon.name":"Radiofyr","chargeUp.blast.name":"Sprängradie","chargeUp.stock.name":"Förråd","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Eldkraft","gunUp.rate.name":"Eldhastighet","gunUp.hold.name":"Skeppets lastrum","mat.iron":"Meteorjärn","mat.nickel":"Nickel","mat.titanium":"Titan","mat.gold":"Stjärnguld","mat.ice":"Rymdis","mat.crystal":"Rymdkristall","mat.plasmite":"Plasmit","mat.neutronium":"Neutronium","mat.darkMatter":"Mörk materia","mat.antimatter":"Antimateria","mat.strange":"Sär materia","ui.credits":"Saldo","lang.name":"Svenska","menu.mode.contract":"Enligt kontraktet","menu.mode.relaxed":"Utan brådska","menu.mode.hard":"Svårt"},"da":{"skill.air.name":"Lufttanke","skill.cargo.name":"Lastrum","skill.compact.name":"Komprimator","skill.jet.name":"Jetpack","skill.legs.name":"Støvler","skill.yield.name":"Raffinering","skill.buyers.name":"Købere","skill.luck.name":"Held","skill.tether.name":"Livline","skill.scan.name":"Mineralscanner","skill.lamp.name":"Projektør","skill.phones.name":"Hovedtelefoner","skill.nav.name":"Landingsnavigator","skill.hop.name":"Hop","skill.power.name":"Slagkraft","skill.speed.name":"Tempo","skill.radius.name":"Spændvidde","tool.pickaxe.name":"Hakke","tool.hammer.name":"Forhammer","tool.drill.name":"Bor","tool.laser.name":"Laser","tool.plasma.name":"Plasmaskærer","tool.swarm.name":"Missilsværm","tool.lance.name":"Lanse","tool.slicer.name":"Høvl","gear.shaped.name":"Hulladning","gear.rig.name":"Borerig","gear.quake.name":"Rysteladning","gear.singularity.name":"Singularitet","gear.beacon.name":"Pejlesender","chargeUp.blast.name":"Sprængradius","chargeUp.stock.name":"Beholdning","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Ildkraft","gunUp.rate.name":"Skudhastighed","gunUp.hold.name":"Skibets lastrum","mat.iron":"Meteorjern","mat.nickel":"Nikkel","mat.titanium":"Titan","mat.gold":"Stjerneguld","mat.ice":"Rumis","mat.crystal":"Rumkrystal","mat.plasmite":"Plasmit","mat.neutronium":"Neutronium","mat.darkMatter":"Mørkt stof","mat.antimatter":"Antistof","mat.strange":"Sært stof","ui.credits":"Saldo","lang.name":"Dansk","menu.mode.contract":"Efter kontrakten","menu.mode.relaxed":"Uden hast","menu.mode.hard":"Svært"},"no":{"skill.air.name":"Lufttanker","skill.cargo.name":"Lasterom","skill.compact.name":"Komprimator","skill.jet.name":"Jetpack","skill.legs.name":"Støvler","skill.yield.name":"Anrikning","skill.buyers.name":"Kjøpere","skill.luck.name":"Flaks","skill.tether.name":"Line","skill.scan.name":"Malmskanner","skill.lamp.name":"Søkelys","skill.phones.name":"Hodetelefoner","skill.nav.name":"Landingsnavigator","skill.hop.name":"Hopp","skill.power.name":"Slagkraft","skill.speed.name":"Tempo","skill.radius.name":"Slagvidde","tool.pickaxe.name":"Hakke","tool.hammer.name":"Slegge","tool.drill.name":"Bor","tool.laser.name":"Laser","tool.plasma.name":"Plasmakutter","tool.swarm.name":"Rakettsverm","tool.lance.name":"Lanse","tool.slicer.name":"Høvel","gear.shaped.name":"Hulladning","gear.rig.name":"Borerigg","gear.quake.name":"Ristladning","gear.singularity.name":"Singularitet","gear.beacon.name":"Peilesender","chargeUp.blast.name":"Sprengradius","chargeUp.stock.name":"Lager","gunUp.caliber.name":"Kaliber","gunUp.power.name":"Ildkraft","gunUp.rate.name":"Skuddtakt","gunUp.hold.name":"Skipets lasterom","mat.iron":"Meteorjern","mat.nickel":"Nikkel","mat.titanium":"Titan","mat.gold":"Stjernegull","mat.ice":"Romis","mat.crystal":"Romkrystall","mat.plasmite":"Plasmitt","mat.neutronium":"Nøytronium","mat.darkMatter":"Mørk materie","mat.antimatter":"Antimaterie","mat.strange":"Sær materie","ui.credits":"Saldo","lang.name":"Norsk","menu.mode.contract":"Etter kontrakten","menu.mode.relaxed":"Uten hast","menu.mode.hard":"Vanskelig"},"fi":{"skill.air.name":"Happisäiliöt","skill.cargo.name":"Ruuma","skill.compact.name":"Tiivistin","skill.jet.name":"Rakettireppu","skill.legs.name":"Saappaat","skill.yield.name":"Jalostus","skill.buyers.name":"Ostajat","skill.luck.name":"Tuuri","skill.tether.name":"Köysi","skill.scan.name":"Mineraaliskanneri","skill.lamp.name":"Valonheitin","skill.phones.name":"Kuulokkeet","skill.nav.name":"Laskeutumisnavigaattori","skill.hop.name":"Hyppy","skill.power.name":"Iskuvoima","skill.speed.name":"Tahti","skill.radius.name":"Laajuus","tool.pickaxe.name":"Hakku","tool.hammer.name":"Moukari","tool.drill.name":"Pora","tool.laser.name":"Laser","tool.plasma.name":"Plasmaleikkuri","tool.swarm.name":"Ohjusparvi","tool.lance.name":"Peitsi","tool.slicer.name":"Viipaloija","gear.shaped.name":"Ontelopanos","gear.rig.name":"Porauslaite","gear.quake.name":"Tärinäpanos","gear.singularity.name":"Singulariteetti","gear.beacon.name":"Majakka","chargeUp.blast.name":"Räjähdyssäde","chargeUp.stock.name":"Varasto","gunUp.caliber.name":"Kaliiperi","gunUp.power.name":"Tulivoima","gunUp.rate.name":"Tulinopeus","gunUp.hold.name":"Aluksen ruuma","mat.iron":"Meteoriittirauta","mat.nickel":"Nikkeli","mat.titanium":"Titaani","mat.gold":"Tähtikulta","mat.ice":"Avaruusjää","mat.crystal":"Avaruuskide","mat.plasmite":"Plasmiitti","mat.neutronium":"Neutronium","mat.darkMatter":"Pimeä aine","mat.antimatter":"Antimateria","mat.strange":"Outo aine","ui.credits":"Saldo","lang.name":"Suomi","menu.mode.contract":"Sopimuksen mukaan","menu.mode.relaxed":"Ei kiirettä","menu.mode.hard":"Vaikea"},"ro":{"skill.air.name":"Butelii","skill.cargo.name":"Cală","skill.compact.name":"Compactor","skill.jet.name":"Jetpack","skill.legs.name":"Bocanci","skill.yield.name":"Îmbogățire","skill.buyers.name":"Cumpărători","skill.luck.name":"Noroc","skill.tether.name":"Cablu","skill.scan.name":"Scaner de minereu","skill.lamp.name":"Proiector","skill.phones.name":"Căști","skill.nav.name":"Navigator de aterizare","skill.hop.name":"Salt","skill.power.name":"Forța loviturii","skill.speed.name":"Ritm","skill.radius.name":"Anvergură","tool.pickaxe.name":"Târnăcop","tool.hammer.name":"Baros","tool.drill.name":"Burghiu","tool.laser.name":"Laser","tool.plasma.name":"Tăietor cu plasmă","tool.swarm.name":"Roi de rachete","tool.lance.name":"Suliță","tool.slicer.name":"Feliator","gear.shaped.name":"Încărcătură cumulativă","gear.rig.name":"Instalație de foraj","gear.quake.name":"Încărcătură seismică","gear.singularity.name":"Singularitate","gear.beacon.name":"Baliză","chargeUp.blast.name":"Raza exploziei","chargeUp.stock.name":"Stoc","gunUp.caliber.name":"Calibru","gunUp.power.name":"Putere","gunUp.rate.name":"Cadență","gunUp.hold.name":"Cala navei","mat.iron":"Fier meteoritic","mat.nickel":"Nichel","mat.titanium":"Titan","mat.gold":"Aur stelar","mat.ice":"Gheață cosmică","mat.crystal":"Cristal cosmic","mat.plasmite":"Plasmit","mat.neutronium":"Neutroniu","mat.darkMatter":"Materie întunecată","mat.antimatter":"Antimaterie","mat.strange":"Materie stranie","ui.credits":"Cont","lang.name":"Română","menu.mode.contract":"Conform contractului","menu.mode.relaxed":"Fără grabă","menu.mode.hard":"Greu"},"bg":{"skill.air.name":"Бутилки","skill.cargo.name":"Трюм","skill.compact.name":"Компактор","skill.jet.name":"Джетпак","skill.legs.name":"Ботуши","skill.yield.name":"Обогатяване","skill.buyers.name":"Купувачи","skill.luck.name":"Късмет","skill.tether.name":"Въже","skill.scan.name":"Скенер за руда","skill.lamp.name":"Прожектор","skill.phones.name":"Слушалки","skill.nav.name":"Навигатор за кацане","skill.hop.name":"Прелет","skill.power.name":"Сила на удара","skill.speed.name":"Темпо","skill.radius.name":"Размах","tool.pickaxe.name":"Кирка","tool.hammer.name":"Чук","tool.drill.name":"Бормашина","tool.laser.name":"Лазер","tool.plasma.name":"Плазмен резач","tool.swarm.name":"Ракетен рой","tool.lance.name":"Копие","tool.slicer.name":"Плоскорез","gear.shaped.name":"Кумулативен заряд","gear.rig.name":"Сондажна установка","gear.quake.name":"Виброзаряд","gear.singularity.name":"Сингулярност","gear.beacon.name":"Маяк","chargeUp.blast.name":"Радиус на взрива","chargeUp.stock.name":"Запас","gunUp.caliber.name":"Калибър","gunUp.power.name":"Мощност","gunUp.rate.name":"Скорострелност","gunUp.hold.name":"Трюм на кораба","mat.iron":"Метеоритно желязо","mat.nickel":"Никел","mat.titanium":"Титан","mat.gold":"Звездно злато","mat.ice":"Космически лед","mat.crystal":"Космически кристал","mat.plasmite":"Плазмит","mat.neutronium":"Неутроний","mat.darkMatter":"Тъмна материя","mat.antimatter":"Антиматерия","mat.strange":"Странна материя","ui.credits":"Сметка","lang.name":"Български","menu.mode.contract":"По договор","menu.mode.relaxed":"Без бързане","menu.mode.hard":"На предела"},"el":{"skill.air.name":"Φιάλες","skill.cargo.name":"Αμπάρι","skill.compact.name":"Συμπιεστής","skill.jet.name":"Τζετπάκ","skill.legs.name":"Μπότες","skill.yield.name":"Εμπλουτισμός","skill.buyers.name":"Αγοραστές","skill.luck.name":"Τύχη","skill.tether.name":"Σχοινί","skill.scan.name":"Σαρωτής ορυκτών","skill.lamp.name":"Προβολέας","skill.phones.name":"Ακουστικά","skill.nav.name":"Πλοηγός προσεδάφισης","skill.hop.name":"Μεταπήδηση","skill.power.name":"Δύναμη χτυπήματος","skill.speed.name":"Ρυθμός","skill.radius.name":"Άνοιγμα","tool.pickaxe.name":"Κασμάς","tool.hammer.name":"Βαριοπούλα","tool.drill.name":"Τρυπάνι","tool.laser.name":"Λέιζερ","tool.plasma.name":"Κόφτης πλάσματος","tool.swarm.name":"Σμήνος πυραύλων","tool.lance.name":"Λόγχη","tool.slicer.name":"Λεπίδα","gear.shaped.name":"Κατευθυνόμενη γόμωση","gear.rig.name":"Γεωτρύπανο","gear.quake.name":"Γόμωση δόνησης","gear.singularity.name":"Μοναδικότητα","gear.beacon.name":"Φάρος","chargeUp.blast.name":"Ακτίνα έκρηξης","chargeUp.stock.name":"Απόθεμα","gunUp.caliber.name":"Διαμέτρημα","gunUp.power.name":"Ισχύς πυρός","gunUp.rate.name":"Ταχυβολία","gunUp.hold.name":"Αμπάρι σκάφους","mat.iron":"Μετεωριτικός σίδηρος","mat.nickel":"Νικέλιο","mat.titanium":"Τιτάνιο","mat.gold":"Αστρικός χρυσός","mat.ice":"Διαστημικός πάγος","mat.crystal":"Διαστημικός κρύσταλλος","mat.plasmite":"Πλασμίτης","mat.neutronium":"Νετρόνιο","mat.darkMatter":"Σκοτεινή ύλη","mat.antimatter":"Αντιύλη","mat.strange":"Παράξενη ύλη","ui.credits":"Υπόλοιπο","lang.name":"Ελληνικά","menu.mode.contract":"Με το συμβόλαιο","menu.mode.relaxed":"Χωρίς βιασύνη","menu.mode.hard":"Δύσκολο"},"vi":{"skill.air.name":"Bình khí","skill.cargo.name":"Khoang hàng","skill.compact.name":"Máy nén","skill.jet.name":"Ba lô phản lực","skill.legs.name":"Ủng","skill.yield.name":"Tinh luyện","skill.buyers.name":"Người mua","skill.luck.name":"May mắn","skill.tether.name":"Cáp kéo","skill.scan.name":"Máy quét khoáng","skill.lamp.name":"Đèn pha","skill.phones.name":"Tai nghe","skill.nav.name":"Dẫn đường hạ cánh","skill.hop.name":"Nhảy điểm","skill.power.name":"Lực đập","skill.speed.name":"Nhịp độ","skill.radius.name":"Tầm vung","tool.pickaxe.name":"Cuốc chim","tool.hammer.name":"Búa tạ","tool.drill.name":"Máy khoan","tool.laser.name":"Laser","tool.plasma.name":"Máy cắt plasma","tool.swarm.name":"Bầy tên lửa","tool.lance.name":"Ngọn giáo","tool.slicer.name":"Máy thái lát","gear.shaped.name":"Khối nổ định hướng","gear.rig.name":"Giàn khoan","gear.quake.name":"Khối nổ chấn động","gear.singularity.name":"Điểm kỳ dị","gear.beacon.name":"Đèn hiệu","chargeUp.blast.name":"Bán kính nổ","chargeUp.stock.name":"Dự trữ","gunUp.caliber.name":"Cỡ nòng","gunUp.power.name":"Hỏa lực","gunUp.rate.name":"Tốc độ bắn","gunUp.hold.name":"Khoang tàu","mat.iron":"Sắt thiên thạch","mat.nickel":"Niken","mat.titanium":"Titan","mat.gold":"Vàng sao","mat.ice":"Băng vũ trụ","mat.crystal":"Pha lê vũ trụ","mat.plasmite":"Plasmit","mat.neutronium":"Neutroni","mat.darkMatter":"Vật chất tối","mat.antimatter":"Phản vật chất","mat.strange":"Vật chất lạ","ui.credits":"Tiền","lang.name":"Tiếng Việt","menu.mode.contract":"Theo hợp đồng","menu.mode.relaxed":"Không vội","menu.mode.hard":"Khó"},"zh-TW":{"skill.air.name":"氧氣瓶","skill.cargo.name":"貨艙","skill.compact.name":"壓實機","skill.jet.name":"噴氣揹包","skill.legs.name":"靴子","skill.yield.name":"精煉","skill.buyers.name":"買家","skill.luck.name":"幸運","skill.tether.name":"繩索","skill.scan.name":"礦石掃描器","skill.lamp.name":"探照燈","skill.phones.name":"耳機","skill.nav.name":"著陸導航儀","skill.hop.name":"轉場","skill.power.name":"打擊力度","skill.speed.name":"頻率","skill.radius.name":"範圍","tool.pickaxe.name":"礦鎬","tool.hammer.name":"大錘","tool.drill.name":"電鑽","tool.laser.name":"鐳射器","tool.plasma.name":"等離子切割器","tool.swarm.name":"導彈蜂群","tool.lance.name":"長矛","tool.slicer.name":"切片器","gear.shaped.name":"聚能炸藥","gear.rig.name":"鑽機","gear.quake.name":"振動炸藥","gear.singularity.name":"奇點","gear.beacon.name":"信標","chargeUp.blast.name":"爆炸半徑","chargeUp.stock.name":"攜帶量","gunUp.caliber.name":"口徑","gunUp.power.name":"火力","gunUp.rate.name":"射速","gunUp.hold.name":"飛船貨艙","mat.iron":"隕鐵","mat.nickel":"鎳","mat.titanium":"鈦","mat.gold":"星金","mat.ice":"太空冰","mat.crystal":"太空水晶","mat.plasmite":"等離子石","mat.neutronium":"中子素","mat.darkMatter":"暗物質","mat.antimatter":"反物質","mat.strange":"奇異物質","ui.credits":"餘額","lang.name":"繁體中文","menu.mode.contract":"按合同","menu.mode.relaxed":"不著急","menu.mode.hard":"高難度"}};
+  var TESTED_REV=7;
+  var STEAM_BASE=76561197960265728n;
+
+  /* ---------- UI strings. Add a language by copying the "en" block. Missing keys fall back to English. ---------- */
+  var UI={
+  en:{language:'Language',winr:'Press Win+R, paste this and press Enter. It opens Steam\'s userdata folder. Then open your ID folder, then 5527800, then remote. If Steam is on another drive, type that path yourself, e.g. E:\\Steam\\userdata.',restore:'To undo: load your backup file here, change nothing, copy or download the result, and replace save.json with it. A plain copy of the old file will not work because its timestamp is older than the one the game already saw.',lead:'Load your save file, adjust money, skills and tools, then put it back. Everything runs in your browser and nothing is uploaded.',
+    uiPartial:"This language uses the game's own item names. The page text is shown in English.",
+    s1:'Load your save',pick:'Choose save.json',dropHint:'or drop the file here, or paste its contents below',pasteLabel:'Paste save contents',parse:'Load pasted text',sample:'Load example',
+    s2:'Edit values',editNote:'Money and skills are the safest. Tools and stock are advanced and may affect the story or achievements. Changed fields are outlined in orange.',
+    g_money:'Money',g_skills:'Skill levels',g_tools:'Owned tools',g_toolUps:'Tool upgrades',g_gear:'Charges and gear',g_gun:'Turrets and slots',g_bank:'Ore stock',
+    maxAll:'Max all',max:'Max',charges:'Charges carried',slots:'Open slots',bankNote:"Numbers use the game's internal volume unit. Start small.",
+    s3:'Output',none:'No changes yet.',bump:'Update save timestamp (keep checked)',bumpWhy:'The game only uses the cloud file when it is newer than its local copy. Without this, your edits are ignored.',
+    copy:'Copy result',download:'Download file',saveBack:'Save to the original file',backupToo:'Also download a backup of the original',
+    copied:'Copied',copyFail:'Copy failed. Select the text and press Ctrl+C.',saved:'Saved to the original file',saveFail:'Could not write the file. Use Download or Copy instead.',
+    dlSent:'Download started. If nothing happens, use Copy.',
+    howTitle:'How to put it back',
+    how1:'Quit the game completely, not just to the menu. Setting Steam to offline mode avoids sync interference.',
+    how2:'Open the folder <code>Steam\\userdata\\&lt;your ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> is slot 1, <code>save-2.json</code> is slot 2, and so on.',
+    how3:'Keep a copy of the original file as a backup, then replace it with the downloaded file. Or open it in a text editor, paste the result and save.',
+    how4:'Leave <code>world.b64</code> alone. The game checks that it matches the save.',
+    how5:'Start the game and choose Continue. The file is read only at launch, so edits made while the game runs are lost.',
+    why:'Each time the game saves, it rewrites this file from its local data and stamps it with a time. At launch it only takes the file when its stamp is newer than the local one. This page moves the stamp forward so your edit is picked up.',
+    sync:'Steam may show "could not sync" because the file changed outside the game. The game still loads the edited file.',
+    folderTitle:'Find the save folder',folderBat:'Download open-save-folder.bat',folderBatNote:'On Windows, double-click it. It finds Steam and opens every matching save folder.',
+    folderPs:"Or paste this into PowerShell to open Steam's userdata folder:",copyCmd:'Copy command',folderPaths:'Default locations',
+    coop:'Use this on single-player saves only. Do not bring edited saves into co-op.',
+    chipFormat:'Format',chipMode:'Mode',chipDay:'Day',chipPlayed:'Played',chipFolder:'Your userdata folder',minutes:'{n} min',fmtCloud:'Steam cloud file',fmtLocal:'localStorage save',
+    errJson:'This is not valid JSON. Check that the whole file was loaded.',errEmpty:'This save slot is empty, so there is nothing to edit.',
+    errFormat:'Unknown format. Load save.json, or the contents of no-asteroids:save from localStorage.',errPaste:'Paste the save contents first.',
+    sampleBanner:'This is example data for previewing the page. Load your own save.json to copy or save a result.',
+    revWarn:'This save is revision {rev}, but this editor was tested with revision 7. Back up first and check the result in the game.',
+    noField:'This save has no such field',consTitle:'Write back with the browser console (for localStorage saves)',consNote:"Paste this into the game's DevTools Console. The page reloads by itself."},
+  'zh-TW':{language:'語言',winr:'按 Win+R，貼上這行後按 Enter，會開啟 Steam 的 userdata 資料夾。再依序進入你的 ID 資料夾、5527800、remote。Steam 若在其他磁碟，請自行輸入路徑，例如 E:\\Steam\\userdata。',restore:'要還原：把備份檔載入本頁，什麼都不改，複製或下載輸出結果，再取代 save.json。直接把舊檔放回去沒用，因為舊檔的時間戳比遊戲已經看過的更舊。',lead:'載入遊戲存檔，調整金錢、技能與工具，再放回原處。所有處理都在你的瀏覽器內完成，不會上傳任何內容。',
+    uiPartial:'這個語言使用遊戲內建的物品名稱，頁面文字以英文顯示。',
+    s1:'載入存檔',pick:'選擇 save.json',dropHint:'也可以把檔案拖進來，或把內容貼到下方',pasteLabel:'貼上存檔內容',parse:'載入貼上的內容',sample:'載入範例',
+    s2:'調整數值',editNote:'金錢與技能最安全。工具、庫存屬於進階項目，可能影響劇情或成就。改過的欄位會有橘色外框。',
+    g_money:'金錢',g_skills:'技能等級',g_tools:'已擁有工具',g_toolUps:'工具升級',g_gear:'炸藥與裝備',g_gun:'炮塔與欄位',g_bank:'礦物庫存',
+    maxAll:'全部最大',max:'最大',charges:'攜帶炸藥數',slots:'已開放欄位',bankNote:'數字是遊戲內部的體積單位，建議先小量測試。',
+    s3:'輸出',none:'還沒有任何修改。',bump:'更新存檔時間戳（建議保持勾選）',bumpWhy:'遊戲只會採用比本機更新的雲端檔，沒更新時間戳，修改會被忽略。',
+    copy:'複製結果',download:'下載檔案',saveBack:'直接存回原檔',backupToo:'同時下載原檔備份',
+    copied:'已複製',copyFail:'複製失敗，請選取文字後按 Ctrl+C。',saved:'已存回原檔',saveFail:'無法寫入檔案，請改用下載或複製。',dlSent:'已開始下載。沒有反應的話請用「複製結果」。',
+    howTitle:'寫回檔案的步驟',
+    how1:'完全關閉遊戲，不是只回到主選單。建議把 Steam 設成離線模式，避免同步干擾。',
+    how2:'開啟資料夾 <code>Steam\\userdata\\&lt;你的ID&gt;\\5527800\\remote\\</code>。<code>save.json</code> 是存檔位 1，<code>save-2.json</code> 是存檔位 2，依此類推。',
+    how3:'先保留一份原檔當備份，再用下載的檔案取代。或用文字編輯器開啟原檔，貼上結果後存檔。',
+    how4:'不要動 <code>world.b64</code>，遊戲會檢查它與存檔是否成對。',
+    how5:'啟動遊戲，選「繼續」。遊戲只在啟動時讀取這個檔案，遊戲執行中改的內容會被覆蓋。',
+    why:'遊戲每次存檔時，會從本機資料重寫這個檔案並記下時間戳。啟動時，只有檔案的時間戳比本機新才會採用。這個頁面把時間戳往後推，遊戲才會讀到你改過的檔。',
+    sync:'Steam 可能會顯示「無法同步」，因為檔案是在遊戲外被修改的。遊戲仍會讀取你改過的檔案。',
+    folderTitle:'找到存檔資料夾',folderBat:'下載 open-save-folder.bat',folderBatNote:'在 Windows 上雙擊執行，它會自動找到 Steam 並開啟所有符合的存檔資料夾。',
+    folderPs:'或把這行貼到 PowerShell，開啟 Steam 的 userdata 資料夾：',copyCmd:'複製指令',folderPaths:'預設位置',
+    coop:'只用在單人存檔。請不要把修改過的存檔帶進合作模式。',
+    chipFormat:'格式',chipMode:'模式',chipDay:'天數',chipPlayed:'遊玩',chipFolder:'你的 userdata 資料夾',minutes:'{n} 分鐘',fmtCloud:'Steam 雲端檔',fmtLocal:'localStorage 存檔',
+    errJson:'這不是有效的 JSON，請確認內容完整。',errEmpty:'這個存檔位是空的，沒有可編輯的內容。',
+    errFormat:'認不出這個格式。請載入 save.json，或 localStorage 裡 no-asteroids:save 的內容。',errPaste:'請先貼上存檔內容。',
+    sampleBanner:'目前載入的是範例資料，只能預覽畫面。請載入你自己的 save.json，才能複製或存回結果。',
+    revWarn:'這個存檔是第 {rev} 版，這個編輯器只用第 7 版測試過。請先備份，並在遊戲內確認結果。',
+    noField:'這個存檔沒有此欄位',consTitle:'用瀏覽器 Console 寫回（localStorage 存檔）',consNote:'在遊戲的 DevTools Console 貼上這段，頁面會自動重新載入。'},
+  'zh-CN':{language:'语言',winr:'按 Win+R，粘贴这行后回车，会打开 Steam 的 userdata 文件夹。再依次进入你的 ID 文件夹、5527800、remote。Steam 若在其他磁盘，请自行输入路径，例如 E:\\Steam\\userdata。',restore:'要还原：把备份文件载入本页，什么都不改，复制或下载输出结果，再替换 save.json。直接把旧文件放回去没用，因为旧文件的时间戳比游戏已经见过的更旧。',lead:'载入游戏存档，调整金钱、技能和工具，再放回原处。所有处理都在你的浏览器内完成，不会上传任何内容。',
+    uiPartial:'这个语言使用游戏内置的物品名称，页面文字以英文显示。',
+    s1:'载入存档',pick:'选择 save.json',dropHint:'也可以把文件拖进来，或把内容粘贴到下方',pasteLabel:'粘贴存档内容',parse:'载入粘贴的内容',sample:'载入示例',
+    s2:'调整数值',editNote:'金钱和技能最安全。工具、库存属于进阶项目，可能影响剧情或成就。改过的字段会有橙色外框。',
+    g_money:'金钱',g_skills:'技能等级',g_tools:'已拥有工具',g_toolUps:'工具升级',g_gear:'炸药与装备',g_gun:'炮塔与栏位',g_bank:'矿物库存',
+    maxAll:'全部最大',max:'最大',charges:'携带炸药数',slots:'已开放栏位',bankNote:'数字是游戏内部的体积单位，建议先小量测试。',
+    s3:'输出',none:'还没有任何修改。',bump:'更新存档时间戳（建议保持勾选）',bumpWhy:'游戏只会采用比本机更新的云端文件，没更新时间戳，修改会被忽略。',
+    copy:'复制结果',download:'下载文件',saveBack:'直接存回原文件',backupToo:'同时下载原文件备份',
+    copied:'已复制',copyFail:'复制失败，请选中文字后按 Ctrl+C。',saved:'已存回原文件',saveFail:'无法写入文件，请改用下载或复制。',dlSent:'已开始下载。没有反应的话请用“复制结果”。',
+    howTitle:'写回文件的步骤',
+    how1:'完全退出游戏，不是只回到主菜单。建议把 Steam 设为离线模式，避免同步干扰。',
+    how2:'打开文件夹 <code>Steam\\userdata\\&lt;你的ID&gt;\\5527800\\remote\\</code>。<code>save.json</code> 是存档位 1，<code>save-2.json</code> 是存档位 2，依此类推。',
+    how3:'先保留一份原文件作备份，再用下载的文件替换。或用文本编辑器打开原文件，粘贴结果后保存。',
+    how4:'不要动 <code>world.b64</code>，游戏会检查它与存档是否成对。',
+    how5:'启动游戏，选“继续”。游戏只在启动时读取这个文件，游戏运行中改的内容会被覆盖。',
+    why:'游戏每次存档时，会用本机数据重写这个文件并记下时间戳。启动时，只有文件的时间戳比本机新才会采用。本页面把时间戳往后推，游戏才会读到你改过的文件。',
+    sync:'Steam 可能会提示“无法同步”，因为文件是在游戏外被修改的。游戏仍会读取你改过的文件。',
+    folderTitle:'找到存档文件夹',folderBat:'下载 open-save-folder.bat',folderBatNote:'在 Windows 上双击运行，它会自动找到 Steam 并打开所有匹配的存档文件夹。',
+    folderPs:'或把这行粘贴到 PowerShell，打开 Steam 的 userdata 文件夹：',copyCmd:'复制命令',folderPaths:'默认位置',
+    coop:'只用于单人存档。请不要把修改过的存档带进合作模式。',
+    chipFormat:'格式',chipMode:'模式',chipDay:'天数',chipPlayed:'游玩',chipFolder:'你的 userdata 文件夹',minutes:'{n} 分钟',fmtCloud:'Steam 云存档文件',fmtLocal:'localStorage 存档',
+    errJson:'这不是有效的 JSON，请确认内容完整。',errEmpty:'这个存档位是空的，没有可编辑的内容。',
+    errFormat:'无法识别这个格式。请载入 save.json，或 localStorage 中 no-asteroids:save 的内容。',errPaste:'请先粘贴存档内容。',
+    sampleBanner:'当前载入的是示例数据，只能预览页面。请载入你自己的 save.json，才能复制或存回结果。',
+    revWarn:'这个存档是第 {rev} 版，本编辑器只用第 7 版测试过。请先备份，并在游戏内确认结果。',
+    noField:'这个存档没有此字段',consTitle:'用浏览器控制台写回（localStorage 存档）',consNote:'在游戏的 DevTools 控制台粘贴这段，页面会自动重新载入。'},
+  ja:{language:'言語',lead:'セーブファイルを読み込み、所持金・スキル・ツールを調整して元に戻します。処理はすべてブラウザ内で行われ、何もアップロードされません。',
+    uiPartial:'この言語ではゲーム内の名称を使用します。ページの文章は英語で表示されます。',
+    s1:'セーブを読み込む',pick:'save.json を選択',dropHint:'ファイルをドロップするか、下に内容を貼り付けます',pasteLabel:'セーブ内容を貼り付け',parse:'貼り付けた内容を読み込む',sample:'サンプルを読み込む',
+    s2:'数値を編集',editNote:'所持金とスキルが最も安全です。ツールや在庫は上級者向けで、ストーリーや実績に影響する場合があります。変更した項目はオレンジの枠で表示されます。',
+    g_money:'所持金',g_skills:'スキルレベル',g_tools:'所持ツール',g_toolUps:'ツール強化',g_gear:'爆薬と装備',g_gun:'砲台とスロット',g_bank:'鉱石の在庫',
+    maxAll:'すべて最大',max:'最大',charges:'所持爆薬数',slots:'開放済みスロット',bankNote:'数値はゲーム内部の体積単位です。まず少量で試してください。',
+    s3:'出力',none:'まだ変更はありません。',bump:'セーブのタイムスタンプを更新（チェックしたままにしてください）',bumpWhy:'ゲームはローカルより新しいクラウドファイルだけを使います。更新しないと編集は無視されます。',
+    copy:'結果をコピー',download:'ファイルをダウンロード',saveBack:'元のファイルに保存',backupToo:'元のファイルのバックアップもダウンロード',
+    copied:'コピーしました',copyFail:'コピーに失敗しました。テキストを選択して Ctrl+C を押してください。',saved:'元のファイルに保存しました',saveFail:'ファイルに書き込めませんでした。ダウンロードかコピーを使ってください。',dlSent:'ダウンロードを開始しました。反応がない場合はコピーを使ってください。',
+    howTitle:'ファイルを戻す手順',
+    how1:'ゲームを完全に終了します（メニューに戻るだけでは不十分です）。同期の干渉を避けるため、Steam をオフラインモードにすることをおすすめします。',
+    how2:'<code>Steam\\userdata\\&lt;あなたのID&gt;\\5527800\\remote\\</code> フォルダーを開きます。<code>save.json</code> がスロット 1、<code>save-2.json</code> がスロット 2 です。',
+    how3:'元のファイルをバックアップとして保管し、ダウンロードしたファイルで置き換えます。またはテキストエディタで開き、結果を貼り付けて保存します。',
+    how4:'<code>world.b64</code> には触れないでください。ゲームがセーブとの対応を確認します。',
+    how5:'ゲームを起動し「続ける」を選びます。ファイルは起動時にだけ読み込まれるため、ゲーム実行中の編集は失われます。',
+    why:'ゲームはセーブのたびにローカルデータからこのファイルを書き直し、時刻を記録します。起動時、その時刻がローカルより新しい場合だけファイルを採用します。このページは時刻を先に進めて、編集内容が読み込まれるようにします。',
+    sync:'ゲーム外でファイルが変更されたため、Steam に「同期できません」と表示される場合があります。編集したファイルは読み込まれます。',
+    folderTitle:'セーブフォルダーを探す',folderBat:'open-save-folder.bat をダウンロード',folderBatNote:'Windows でダブルクリックすると、Steam を探して該当するセーブフォルダーをすべて開きます。',
+    folderPs:'または次を PowerShell に貼り付けて、Steam の userdata フォルダーを開きます：',copyCmd:'コマンドをコピー',folderPaths:'既定の場所',
+    coop:'シングルプレイのセーブにのみ使用してください。編集したセーブを協力プレイに持ち込まないでください。',
+    chipFormat:'形式',chipMode:'モード',chipDay:'日数',chipPlayed:'プレイ時間',chipFolder:'あなたの userdata フォルダー',minutes:'{n} 分',fmtCloud:'Steam クラウドファイル',fmtLocal:'localStorage セーブ',
+    errJson:'有効な JSON ではありません。ファイル全体が読み込まれているか確認してください。',errEmpty:'このセーブスロットは空のため、編集できません。',
+    errFormat:'形式を認識できません。save.json か、localStorage の no-asteroids:save の内容を読み込んでください。',errPaste:'先にセーブの内容を貼り付けてください。',
+    sampleBanner:'これはページ確認用のサンプルデータです。結果をコピーまたは保存するには、自分の save.json を読み込んでください。',
+    revWarn:'このセーブはリビジョン {rev} ですが、このエディタはリビジョン 7 でのみテストされています。先にバックアップし、ゲーム内で結果を確認してください。',
+    noField:'このセーブにはこの項目がありません',consTitle:'ブラウザのコンソールで書き戻す（localStorage セーブ用）',consNote:'ゲームの DevTools コンソールに貼り付けます。ページは自動で再読み込みされます。'},
+  ko:{language:'언어',lead:'세이브 파일을 불러와 돈, 스킬, 도구를 조정한 뒤 다시 되돌려 놓으세요. 모든 처리는 브라우저 안에서 이루어지며 아무것도 업로드되지 않습니다.',
+    uiPartial:'이 언어는 게임 내 이름을 사용합니다. 페이지 문구는 영어로 표시됩니다.',
+    s1:'세이브 불러오기',pick:'save.json 선택',dropHint:'파일을 끌어다 놓거나 아래에 내용을 붙여넣으세요',pasteLabel:'세이브 내용 붙여넣기',parse:'붙여넣은 내용 불러오기',sample:'예시 불러오기',
+    s2:'값 편집',editNote:'돈과 스킬이 가장 안전합니다. 도구와 재고는 고급 항목이며 스토리나 업적에 영향을 줄 수 있습니다. 바꾼 항목은 주황색 테두리로 표시됩니다.',
+    g_money:'돈',g_skills:'스킬 레벨',g_tools:'보유 도구',g_toolUps:'도구 강화',g_gear:'폭약과 장비',g_gun:'터렛과 슬롯',g_bank:'광석 재고',
+    maxAll:'모두 최대',max:'최대',charges:'보유 폭약 수',slots:'열린 슬롯',bankNote:'숫자는 게임 내부의 부피 단위입니다. 먼저 적은 양으로 시험해 보세요.',
+    s3:'출력',none:'아직 변경 사항이 없습니다.',bump:'세이브 타임스탬프 갱신 (체크 유지 권장)',bumpWhy:'게임은 로컬보다 최신인 클라우드 파일만 사용합니다. 갱신하지 않으면 수정 내용이 무시됩니다.',
+    copy:'결과 복사',download:'파일 다운로드',saveBack:'원본 파일에 저장',backupToo:'원본 백업도 함께 다운로드',
+    copied:'복사했습니다',copyFail:'복사하지 못했습니다. 텍스트를 선택하고 Ctrl+C를 누르세요.',saved:'원본 파일에 저장했습니다',saveFail:'파일을 쓸 수 없습니다. 다운로드나 복사를 사용하세요.',dlSent:'다운로드를 시작했습니다. 반응이 없으면 복사를 사용하세요.',
+    howTitle:'파일을 되돌리는 방법',
+    how1:'게임을 완전히 종료하세요 (메뉴로 나가는 것만으로는 부족합니다). 동기화 간섭을 피하려면 Steam을 오프라인 모드로 두는 것이 좋습니다.',
+    how2:'<code>Steam\\userdata\\&lt;내 ID&gt;\\5527800\\remote\\</code> 폴더를 엽니다. <code>save.json</code>은 슬롯 1, <code>save-2.json</code>은 슬롯 2입니다.',
+    how3:'원본 파일을 백업으로 보관한 뒤 다운로드한 파일로 교체하세요. 또는 텍스트 편집기로 열어 결과를 붙여넣고 저장하세요.',
+    how4:'<code>world.b64</code>는 건드리지 마세요. 게임이 세이브와 짝이 맞는지 확인합니다.',
+    how5:'게임을 시작하고 이어하기를 선택하세요. 파일은 실행 시에만 읽으므로 게임 실행 중에 바꾼 내용은 사라집니다.',
+    why:'게임은 저장할 때마다 로컬 데이터로 이 파일을 다시 쓰고 시간을 기록합니다. 시작할 때 그 시간이 로컬보다 최신인 경우에만 파일을 사용합니다. 이 페이지는 시간을 앞으로 옮겨 수정 내용이 적용되게 합니다.',
+    sync:'게임 밖에서 파일이 바뀌었기 때문에 Steam이 “동기화할 수 없음”을 표시할 수 있습니다. 게임은 수정한 파일을 그대로 불러옵니다.',
+    folderTitle:'세이브 폴더 찾기',folderBat:'open-save-folder.bat 다운로드',folderBatNote:'Windows에서 더블클릭하면 Steam을 찾아 일치하는 세이브 폴더를 모두 엽니다.',
+    folderPs:'또는 아래를 PowerShell에 붙여넣어 Steam의 userdata 폴더를 여세요:',copyCmd:'명령 복사',folderPaths:'기본 위치',
+    coop:'싱글 플레이 세이브에만 사용하세요. 수정한 세이브를 협동 모드에 가져가지 마세요.',
+    chipFormat:'형식',chipMode:'모드',chipDay:'일차',chipPlayed:'플레이',chipFolder:'내 userdata 폴더',minutes:'{n}분',fmtCloud:'Steam 클라우드 파일',fmtLocal:'localStorage 세이브',
+    errJson:'올바른 JSON이 아닙니다. 파일 전체를 불러왔는지 확인하세요.',errEmpty:'이 세이브 슬롯은 비어 있어 편집할 내용이 없습니다.',
+    errFormat:'알 수 없는 형식입니다. save.json 또는 localStorage의 no-asteroids:save 내용을 불러오세요.',errPaste:'먼저 세이브 내용을 붙여넣으세요.',
+    sampleBanner:'페이지 미리보기용 예시 데이터입니다. 결과를 복사하거나 저장하려면 내 save.json을 불러오세요.',
+    revWarn:'이 세이브는 리비전 {rev}이며, 이 편집기는 리비전 7로만 테스트했습니다. 먼저 백업하고 게임에서 결과를 확인하세요.',
+    noField:'이 세이브에는 해당 항목이 없습니다',consTitle:'브라우저 콘솔로 되돌려 쓰기 (localStorage 세이브)',consNote:'게임의 DevTools 콘솔에 붙여넣으세요. 페이지가 자동으로 다시 로드됩니다.'},
+  es:{language:'Idioma',lead:'Carga tu archivo de guardado, ajusta dinero, habilidades y herramientas, y devuélvelo a su sitio. Todo se procesa en tu navegador y no se sube nada.',
+    uiPartial:'Este idioma usa los nombres propios del juego. El texto de la página se muestra en inglés.',
+    s1:'Cargar tu guardado',pick:'Elegir save.json',dropHint:'o suelta el archivo aquí, o pega su contenido abajo',pasteLabel:'Pegar contenido del guardado',parse:'Cargar texto pegado',sample:'Cargar ejemplo',
+    s2:'Editar valores',editNote:'El dinero y las habilidades son lo más seguro. Las herramientas y el stock son opciones avanzadas y pueden afectar a la historia o a los logros. Los campos modificados tienen borde naranja.',
+    g_money:'Dinero',g_skills:'Niveles de habilidad',g_tools:'Herramientas poseídas',g_toolUps:'Mejoras de herramienta',g_gear:'Cargas y equipo',g_gun:'Torretas y ranuras',g_bank:'Stock de mineral',
+    maxAll:'Todo al máximo',max:'Máx.',charges:'Cargas llevadas',slots:'Ranuras abiertas',bankNote:'Los números usan la unidad de volumen interna del juego. Empieza con poco.',
+    s3:'Resultado',none:'Aún no hay cambios.',bump:'Actualizar la marca de tiempo (déjalo marcado)',bumpWhy:'El juego solo usa el archivo de la nube si es más reciente que su copia local. Sin esto, tus cambios se ignoran.',
+    copy:'Copiar resultado',download:'Descargar archivo',saveBack:'Guardar en el archivo original',backupToo:'Descargar también una copia del original',
+    copied:'Copiado',copyFail:'No se pudo copiar. Selecciona el texto y pulsa Ctrl+C.',saved:'Guardado en el archivo original',saveFail:'No se pudo escribir el archivo. Usa Descargar o Copiar.',dlSent:'Descarga iniciada. Si no pasa nada, usa Copiar.',
+    howTitle:'Cómo devolverlo',
+    how1:'Cierra el juego por completo, no solo al menú. Poner Steam en modo sin conexión evita interferencias de sincronización.',
+    how2:'Abre la carpeta <code>Steam\\userdata\\&lt;tu ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> es la ranura 1, <code>save-2.json</code> la ranura 2, y así sucesivamente.',
+    how3:'Guarda una copia del original como respaldo y sustitúyelo por el archivo descargado. O ábrelo en un editor de texto, pega el resultado y guarda.',
+    how4:'No toques <code>world.b64</code>. El juego comprueba que coincida con el guardado.',
+    how5:'Inicia el juego y elige Continuar. El archivo solo se lee al arrancar, así que los cambios hechos con el juego abierto se pierden.',
+    why:'Cada vez que el juego guarda, reescribe este archivo con sus datos locales y le pone una marca de tiempo. Al arrancar, solo lo usa si esa marca es más reciente que la local. Esta página adelanta la marca para que se use tu edición.',
+    sync:'Steam puede mostrar «no se pudo sincronizar» porque el archivo cambió fuera del juego. El juego sigue cargando el archivo editado.',
+    folderTitle:'Encontrar la carpeta de guardados',folderBat:'Descargar open-save-folder.bat',folderBatNote:'En Windows, haz doble clic. Localiza Steam y abre todas las carpetas de guardado que coincidan.',
+    folderPs:'O pega esto en PowerShell para abrir la carpeta userdata de Steam:',copyCmd:'Copiar comando',folderPaths:'Ubicaciones por defecto',
+    coop:'Úsalo solo en guardados de un jugador. No lleves guardados editados al modo cooperativo.',
+    chipFormat:'Formato',chipMode:'Modo',chipDay:'Día',chipPlayed:'Jugado',chipFolder:'Tu carpeta userdata',minutes:'{n} min',fmtCloud:'Archivo de nube de Steam',fmtLocal:'Guardado en localStorage',
+    errJson:'No es un JSON válido. Comprueba que se cargó el archivo completo.',errEmpty:'Esta ranura de guardado está vacía; no hay nada que editar.',
+    errFormat:'Formato desconocido. Carga save.json o el contenido de no-asteroids:save de localStorage.',errPaste:'Pega primero el contenido del guardado.',
+    sampleBanner:'Son datos de ejemplo para previsualizar la página. Carga tu propio save.json para copiar o guardar un resultado.',
+    revWarn:'Este guardado es la revisión {rev}, pero el editor solo se probó con la revisión 7. Haz una copia primero y comprueba el resultado en el juego.',
+    noField:'Este guardado no tiene ese campo',consTitle:'Escribir con la consola del navegador (guardados de localStorage)',consNote:'Pégalo en la consola de DevTools del juego. La página se recarga sola.'},
+  'pt-BR':{language:'Idioma',lead:'Carregue seu arquivo de save, ajuste dinheiro, habilidades e ferramentas e coloque-o de volta. Tudo é processado no seu navegador e nada é enviado.',
+    uiPartial:'Este idioma usa os nomes do próprio jogo. O texto da página aparece em inglês.',
+    s1:'Carregar seu save',pick:'Escolher save.json',dropHint:'ou solte o arquivo aqui, ou cole o conteúdo abaixo',pasteLabel:'Colar conteúdo do save',parse:'Carregar texto colado',sample:'Carregar exemplo',
+    s2:'Editar valores',editNote:'Dinheiro e habilidades são o mais seguro. Ferramentas e estoque são opções avançadas e podem afetar a história ou as conquistas. Campos alterados ficam com borda laranja.',
+    g_money:'Dinheiro',g_skills:'Níveis de habilidade',g_tools:'Ferramentas obtidas',g_toolUps:'Melhorias de ferramenta',g_gear:'Cargas e equipamento',g_gun:'Torres e slots',g_bank:'Estoque de minério',
+    maxAll:'Tudo no máximo',max:'Máx.',charges:'Cargas carregadas',slots:'Slots abertos',bankNote:'Os números usam a unidade de volume interna do jogo. Comece com pouco.',
+    s3:'Resultado',none:'Nenhuma alteração ainda.',bump:'Atualizar o carimbo de data do save (mantenha marcado)',bumpWhy:'O jogo só usa o arquivo da nuvem se ele for mais recente que a cópia local. Sem isso, suas edições são ignoradas.',
+    copy:'Copiar resultado',download:'Baixar arquivo',saveBack:'Salvar no arquivo original',backupToo:'Baixar também um backup do original',
+    copied:'Copiado',copyFail:'Falha ao copiar. Selecione o texto e pressione Ctrl+C.',saved:'Salvo no arquivo original',saveFail:'Não foi possível gravar o arquivo. Use Baixar ou Copiar.',dlSent:'Download iniciado. Se nada acontecer, use Copiar.',
+    howTitle:'Como colocar de volta',
+    how1:'Feche o jogo por completo, não apenas voltando ao menu. Colocar a Steam em modo offline evita interferência da sincronização.',
+    how2:'Abra a pasta <code>Steam\\userdata\\&lt;seu ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> é o slot 1, <code>save-2.json</code> é o slot 2, e assim por diante.',
+    how3:'Guarde uma cópia do original como backup e substitua pelo arquivo baixado. Ou abra em um editor de texto, cole o resultado e salve.',
+    how4:'Não mexa em <code>world.b64</code>. O jogo verifica se ele corresponde ao save.',
+    how5:'Inicie o jogo e escolha Continuar. O arquivo só é lido ao iniciar, então edições feitas com o jogo aberto são perdidas.',
+    why:'Toda vez que o jogo salva, ele reescreve este arquivo com os dados locais e grava um carimbo de data. Ao iniciar, só usa o arquivo se esse carimbo for mais recente que o local. Esta página adianta o carimbo para que sua edição seja usada.',
+    sync:'A Steam pode mostrar "não foi possível sincronizar" porque o arquivo mudou fora do jogo. O jogo ainda carrega o arquivo editado.',
+    folderTitle:'Encontrar a pasta de saves',folderBat:'Baixar open-save-folder.bat',folderBatNote:'No Windows, dê dois cliques. Ele encontra a Steam e abre todas as pastas de save correspondentes.',
+    folderPs:'Ou cole isto no PowerShell para abrir a pasta userdata da Steam:',copyCmd:'Copiar comando',folderPaths:'Locais padrão',
+    coop:'Use apenas em saves de um jogador. Não leve saves editados para o modo cooperativo.',
+    chipFormat:'Formato',chipMode:'Modo',chipDay:'Dia',chipPlayed:'Jogado',chipFolder:'Sua pasta userdata',minutes:'{n} min',fmtCloud:'Arquivo na nuvem da Steam',fmtLocal:'Save em localStorage',
+    errJson:'Não é um JSON válido. Verifique se o arquivo inteiro foi carregado.',errEmpty:'Este slot de save está vazio; não há nada para editar.',
+    errFormat:'Formato desconhecido. Carregue save.json ou o conteúdo de no-asteroids:save do localStorage.',errPaste:'Cole primeiro o conteúdo do save.',
+    sampleBanner:'Estes são dados de exemplo para visualizar a página. Carregue seu próprio save.json para copiar ou salvar um resultado.',
+    revWarn:'Este save é a revisão {rev}, mas o editor só foi testado com a revisão 7. Faça backup primeiro e confira o resultado no jogo.',
+    noField:'Este save não tem esse campo',consTitle:'Gravar pelo console do navegador (saves em localStorage)',consNote:'Cole no console do DevTools do jogo. A página recarrega sozinha.'},
+  fr:{language:'Langue',lead:'Chargez votre fichier de sauvegarde, ajustez l’argent, les compétences et les outils, puis remettez-le en place. Tout est traité dans votre navigateur ; rien n’est envoyé.',
+    uiPartial:'Cette langue utilise les noms du jeu. Le texte de la page s’affiche en anglais.',
+    s1:'Charger votre sauvegarde',pick:'Choisir save.json',dropHint:'ou déposez le fichier ici, ou collez son contenu ci-dessous',pasteLabel:'Coller le contenu de la sauvegarde',parse:'Charger le texte collé',sample:'Charger un exemple',
+    s2:'Modifier les valeurs',editNote:'L’argent et les compétences sont les plus sûrs. Les outils et les stocks sont des options avancées et peuvent affecter l’histoire ou les succès. Les champs modifiés sont entourés en orange.',
+    g_money:'Argent',g_skills:'Niveaux de compétence',g_tools:'Outils possédés',g_toolUps:'Améliorations d’outil',g_gear:'Charges et équipement',g_gun:'Tourelles et emplacements',g_bank:'Stock de minerai',
+    maxAll:'Tout au maximum',max:'Max',charges:'Charges emportées',slots:'Emplacements ouverts',bankNote:'Les nombres utilisent l’unité de volume interne du jeu. Commencez avec peu.',
+    s3:'Résultat',none:'Aucune modification pour l’instant.',bump:'Mettre à jour l’horodatage (laisser coché)',bumpWhy:'Le jeu n’utilise le fichier cloud que s’il est plus récent que sa copie locale. Sans cela, vos modifications sont ignorées.',
+    copy:'Copier le résultat',download:'Télécharger le fichier',saveBack:'Enregistrer dans le fichier d’origine',backupToo:'Télécharger aussi une copie de l’original',
+    copied:'Copié',copyFail:'Échec de la copie. Sélectionnez le texte et appuyez sur Ctrl+C.',saved:'Enregistré dans le fichier d’origine',saveFail:'Impossible d’écrire le fichier. Utilisez Télécharger ou Copier.',dlSent:'Téléchargement lancé. Si rien ne se passe, utilisez Copier.',
+    howTitle:'Comment le remettre en place',
+    how1:'Quittez complètement le jeu, pas seulement vers le menu. Passer Steam en mode hors ligne évite les interférences de synchronisation.',
+    how2:'Ouvrez le dossier <code>Steam\\userdata\\&lt;votre ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> est l’emplacement 1, <code>save-2.json</code> l’emplacement 2, etc.',
+    how3:'Gardez une copie de l’original comme sauvegarde, puis remplacez-le par le fichier téléchargé. Ou ouvrez-le dans un éditeur de texte, collez le résultat et enregistrez.',
+    how4:'Ne touchez pas à <code>world.b64</code>. Le jeu vérifie qu’il correspond à la sauvegarde.',
+    how5:'Lancez le jeu et choisissez Continuer. Le fichier n’est lu qu’au démarrage ; les modifications faites pendant que le jeu tourne sont perdues.',
+    why:'À chaque sauvegarde, le jeu réécrit ce fichier à partir de ses données locales et y inscrit un horodatage. Au démarrage, il ne le prend que si cet horodatage est plus récent que le local. Cette page avance l’horodatage pour que votre modification soit prise en compte.',
+    sync:'Steam peut afficher « synchronisation impossible » parce que le fichier a été modifié hors du jeu. Le jeu charge quand même le fichier modifié.',
+    folderTitle:'Trouver le dossier de sauvegarde',folderBat:'Télécharger open-save-folder.bat',folderBatNote:'Sous Windows, double-cliquez dessus. Il trouve Steam et ouvre tous les dossiers de sauvegarde correspondants.',
+    folderPs:'Ou collez ceci dans PowerShell pour ouvrir le dossier userdata de Steam :',copyCmd:'Copier la commande',folderPaths:'Emplacements par défaut',
+    coop:'À utiliser uniquement sur des sauvegardes solo. N’emmenez pas de sauvegardes modifiées en coopération.',
+    chipFormat:'Format',chipMode:'Mode',chipDay:'Jour',chipPlayed:'Joué',chipFolder:'Votre dossier userdata',minutes:'{n} min',fmtCloud:'Fichier cloud Steam',fmtLocal:'Sauvegarde localStorage',
+    errJson:'JSON invalide. Vérifiez que le fichier entier a été chargé.',errEmpty:'Cet emplacement de sauvegarde est vide ; il n’y a rien à modifier.',
+    errFormat:'Format inconnu. Chargez save.json ou le contenu de no-asteroids:save dans localStorage.',errPaste:'Collez d’abord le contenu de la sauvegarde.',
+    sampleBanner:'Ce sont des données d’exemple pour prévisualiser la page. Chargez votre propre save.json pour copier ou enregistrer un résultat.',
+    revWarn:'Cette sauvegarde est en révision {rev}, mais l’éditeur n’a été testé qu’avec la révision 7. Faites une copie d’abord et vérifiez le résultat dans le jeu.',
+    noField:'Cette sauvegarde n’a pas ce champ',consTitle:'Écrire via la console du navigateur (sauvegardes localStorage)',consNote:'Collez ceci dans la console DevTools du jeu. La page se recharge toute seule.'},
+  de:{language:'Sprache',lead:'Lade deinen Spielstand, passe Geld, Fähigkeiten und Werkzeuge an und lege ihn wieder zurück. Alles läuft in deinem Browser, nichts wird hochgeladen.',
+    uiPartial:'Diese Sprache nutzt die Namen aus dem Spiel. Der Seitentext wird auf Englisch angezeigt.',
+    s1:'Spielstand laden',pick:'save.json auswählen',dropHint:'oder Datei hierher ziehen oder Inhalt unten einfügen',pasteLabel:'Spielstand-Inhalt einfügen',parse:'Eingefügten Text laden',sample:'Beispiel laden',
+    s2:'Werte bearbeiten',editNote:'Geld und Fähigkeiten sind am sichersten. Werkzeuge und Vorräte sind fortgeschritten und können Story oder Erfolge beeinflussen. Geänderte Felder sind orange umrandet.',
+    g_money:'Geld',g_skills:'Fähigkeitsstufen',g_tools:'Besessene Werkzeuge',g_toolUps:'Werkzeug-Upgrades',g_gear:'Ladungen und Ausrüstung',g_gun:'Geschütze und Slots',g_bank:'Erzvorrat',
+    maxAll:'Alle maximal',max:'Max',charges:'Mitgeführte Ladungen',slots:'Freigeschaltete Slots',bankNote:'Die Zahlen nutzen die interne Volumeneinheit des Spiels. Fang mit wenig an.',
+    s3:'Ausgabe',none:'Noch keine Änderungen.',bump:'Zeitstempel des Spielstands aktualisieren (angehakt lassen)',bumpWhy:'Das Spiel nutzt die Cloud-Datei nur, wenn sie neuer als die lokale Kopie ist. Ohne das werden deine Änderungen ignoriert.',
+    copy:'Ergebnis kopieren',download:'Datei herunterladen',saveBack:'In Originaldatei speichern',backupToo:'Auch eine Sicherung des Originals herunterladen',
+    copied:'Kopiert',copyFail:'Kopieren fehlgeschlagen. Text markieren und Strg+C drücken.',saved:'In Originaldatei gespeichert',saveFail:'Datei konnte nicht geschrieben werden. Nutze Herunterladen oder Kopieren.',dlSent:'Download gestartet. Falls nichts passiert, nutze Kopieren.',
+    howTitle:'So legst du ihn zurück',
+    how1:'Beende das Spiel vollständig, nicht nur zum Menü. Steam im Offline-Modus vermeidet Sync-Störungen.',
+    how2:'Öffne den Ordner <code>Steam\\userdata\\&lt;deine ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> ist Slot 1, <code>save-2.json</code> ist Slot 2 usw.',
+    how3:'Behalte eine Kopie des Originals als Sicherung und ersetze es durch die heruntergeladene Datei. Oder öffne es in einem Texteditor, füge das Ergebnis ein und speichere.',
+    how4:'Lass <code>world.b64</code> unangetastet. Das Spiel prüft, ob es zum Spielstand passt.',
+    how5:'Starte das Spiel und wähle Fortsetzen. Die Datei wird nur beim Start gelesen, Änderungen während das Spiel läuft gehen verloren.',
+    why:'Bei jedem Speichern schreibt das Spiel diese Datei aus seinen lokalen Daten neu und versieht sie mit einem Zeitstempel. Beim Start nimmt es die Datei nur, wenn der Stempel neuer als der lokale ist. Diese Seite setzt den Stempel vor, damit deine Änderung übernommen wird.',
+    sync:'Steam zeigt eventuell „Synchronisierung fehlgeschlagen“, weil die Datei außerhalb des Spiels geändert wurde. Das Spiel lädt die bearbeitete Datei trotzdem.',
+    folderTitle:'Speicherordner finden',folderBat:'open-save-folder.bat herunterladen',folderBatNote:'Unter Windows doppelklicken. Sie findet Steam und öffnet alle passenden Speicherordner.',
+    folderPs:'Oder füge das in PowerShell ein, um den userdata-Ordner von Steam zu öffnen:',copyCmd:'Befehl kopieren',folderPaths:'Standardorte',
+    coop:'Nur für Einzelspieler-Spielstände verwenden. Bringe bearbeitete Spielstände nicht in den Koop-Modus.',
+    chipFormat:'Format',chipMode:'Modus',chipDay:'Tag',chipPlayed:'Gespielt',chipFolder:'Dein userdata-Ordner',minutes:'{n} Min.',fmtCloud:'Steam-Cloud-Datei',fmtLocal:'localStorage-Spielstand',
+    errJson:'Kein gültiges JSON. Prüfe, ob die ganze Datei geladen wurde.',errEmpty:'Dieser Speicherplatz ist leer, es gibt nichts zu bearbeiten.',
+    errFormat:'Unbekanntes Format. Lade save.json oder den Inhalt von no-asteroids:save aus localStorage.',errPaste:'Füge zuerst den Spielstand-Inhalt ein.',
+    sampleBanner:'Das sind Beispieldaten zur Vorschau. Lade deine eigene save.json, um ein Ergebnis zu kopieren oder zu speichern.',
+    revWarn:'Dieser Spielstand hat Revision {rev}, der Editor wurde aber nur mit Revision 7 getestet. Erstelle zuerst eine Sicherung und prüfe das Ergebnis im Spiel.',
+    noField:'Dieser Spielstand hat dieses Feld nicht',consTitle:'Über die Browser-Konsole zurückschreiben (localStorage-Spielstände)',consNote:'Füge das in die DevTools-Konsole des Spiels ein. Die Seite lädt sich selbst neu.'},
+  ru:{language:'Язык',lead:'Загрузите файл сохранения, измените деньги, навыки и инструменты и верните его на место. Всё обрабатывается в вашем браузере, ничего не загружается на сервер.',
+    uiPartial:'Для этого языка используются названия из самой игры. Текст страницы показан по-английски.',
+    s1:'Загрузить сохранение',pick:'Выбрать save.json',dropHint:'или перетащите файл сюда, или вставьте содержимое ниже',pasteLabel:'Вставить содержимое сохранения',parse:'Загрузить вставленный текст',sample:'Загрузить пример',
+    s2:'Изменить значения',editNote:'Деньги и навыки — самое безопасное. Инструменты и запасы — для опытных, они могут повлиять на сюжет или достижения. Изменённые поля обведены оранжевым.',
+    g_money:'Деньги',g_skills:'Уровни навыков',g_tools:'Имеющиеся инструменты',g_toolUps:'Улучшения инструментов',g_gear:'Заряды и снаряжение',g_gun:'Турели и слоты',g_bank:'Запас руды',
+    maxAll:'Всё на максимум',max:'Макс.',charges:'Зарядов с собой',slots:'Открытые слоты',bankNote:'Числа даны во внутренних единицах объёма игры. Начните с малого.',
+    s3:'Результат',none:'Изменений пока нет.',bump:'Обновить метку времени (оставьте включённым)',bumpWhy:'Игра использует облачный файл, только если он новее локальной копии. Без этого ваши правки игнорируются.',
+    copy:'Копировать результат',download:'Скачать файл',saveBack:'Сохранить в исходный файл',backupToo:'Также скачать копию оригинала',
+    copied:'Скопировано',copyFail:'Не удалось скопировать. Выделите текст и нажмите Ctrl+C.',saved:'Сохранено в исходный файл',saveFail:'Не удалось записать файл. Используйте скачивание или копирование.',dlSent:'Скачивание начато. Если ничего не происходит, используйте копирование.',
+    howTitle:'Как вернуть файл на место',
+    how1:'Полностью закройте игру, а не только выйдите в меню. Автономный режим Steam убережёт от помех синхронизации.',
+    how2:'Откройте папку <code>Steam\\userdata\\&lt;ваш ID&gt;\\5527800\\remote\\</code>. <code>save.json</code> — слот 1, <code>save-2.json</code> — слот 2 и так далее.',
+    how3:'Сохраните копию оригинала и замените его скачанным файлом. Или откройте его в текстовом редакторе, вставьте результат и сохраните.',
+    how4:'Не трогайте <code>world.b64</code>. Игра проверяет, что он соответствует сохранению.',
+    how5:'Запустите игру и выберите «Продолжить». Файл читается только при запуске, поэтому правки, сделанные при работающей игре, теряются.',
+    why:'При каждом сохранении игра перезаписывает этот файл из локальных данных и ставит метку времени. При запуске она берёт файл, только если метка новее локальной. Эта страница сдвигает метку вперёд, чтобы ваша правка была принята.',
+    sync:'Steam может показать «не удалось синхронизировать», так как файл изменён вне игры. Игра всё равно загрузит изменённый файл.',
+    folderTitle:'Найти папку сохранений',folderBat:'Скачать open-save-folder.bat',folderBatNote:'В Windows запустите двойным щелчком. Он найдёт Steam и откроет все подходящие папки сохранений.',
+    folderPs:'Или вставьте это в PowerShell, чтобы открыть папку userdata Steam:',copyCmd:'Копировать команду',folderPaths:'Расположение по умолчанию',
+    coop:'Используйте только для одиночных сохранений. Не берите изменённые сохранения в кооператив.',
+    chipFormat:'Формат',chipMode:'Режим',chipDay:'День',chipPlayed:'Сыграно',chipFolder:'Ваша папка userdata',minutes:'{n} мин',fmtCloud:'Облачный файл Steam',fmtLocal:'Сохранение localStorage',
+    errJson:'Это некорректный JSON. Убедитесь, что файл загружен полностью.',errEmpty:'Этот слот сохранения пуст, редактировать нечего.',
+    errFormat:'Неизвестный формат. Загрузите save.json или содержимое no-asteroids:save из localStorage.',errPaste:'Сначала вставьте содержимое сохранения.',
+    sampleBanner:'Это пример данных для предпросмотра. Загрузите свой save.json, чтобы скопировать или сохранить результат.',
+    revWarn:'Это сохранение версии {rev}, а редактор проверялся только на версии 7. Сначала сделайте резервную копию и проверьте результат в игре.',
+    noField:'В этом сохранении нет такого поля',consTitle:'Записать через консоль браузера (сохранения localStorage)',consNote:'Вставьте в консоль DevTools игры. Страница перезагрузится сама.'}
+  };
+  /* Order shown in the picker: languages with translated page text first, then the rest (game item names only). */
+  var UI_FIRST=['en','zh-TW','zh-CN','ja','ko','es','pt-BR','fr','de','ru'];
+
+  var lang='en';
+  function dict(){return UI[lang]||UI.en}
+  function T(k,vars){
+    var s=(dict()[k]!==undefined?dict()[k]:UI.en[k]);if(s===undefined)s=k;
+    if(vars)Object.keys(vars).forEach(function(n){s=s.replace('{'+n+'}',vars[n])});
+    return s;
+  }
+  function N(key){var d=NAMES[lang]||NAMES.en;return d[key]!==undefined?d[key]:NAMES.en[key]}
+
+  /* ---------- Editable fields ---------- */
+  var MAXN=1e12;
+  function sk(id,max){return {p:'skills.'+id,n:'skill.'+id+'.name',en:id,max:max}}
+  var GROUPS=[
+    {id:'money',fields:[{p:'credits',n:'ui.credits',en:'credits',min:0,max:MAXN,wide:true,presets:[1e5,1e6,1e9]}]},
+    {id:'skills',maxAll:true,fields:[sk('air',12),sk('cargo',16),sk('compact',6),sk('jet',12),sk('legs',10),sk('yield',20),sk('buyers',10),sk('luck',20),sk('tether',4),sk('scan',6),sk('lamp',3),sk('phones',1),sk('nav',1),sk('hop',1)]},
+    {id:'tools',kind:'tools'},
+    {id:'toolUps',maxAll:true,fields:[{p:'toolUps.power',n:'skill.power.name',en:'power',max:20},{p:'toolUps.rate',n:'skill.speed.name',en:'rate',max:20},{p:'toolUps.radius',n:'skill.radius.name',en:'radius',max:20}]},
+    {id:'gear',maxAll:true,fields:[
+      {p:'gear.shaped',n:'gear.shaped.name',en:'shaped',max:6},{p:'gear.rig',n:'gear.rig.name',en:'rig',max:3},{p:'gear.quake',n:'gear.quake.name',en:'quake',max:4},
+      {p:'gear.singularity',n:'gear.singularity.name',en:'singularity',max:3},{p:'gear.beacon',n:'gear.beacon.name',en:'beacon',max:3},
+      {p:'charges',t:'charges',en:'charges',max:12},{p:'chargeUps.blast',n:'chargeUp.blast.name',en:'chargeUps.blast',max:10},{p:'chargeUps.stock',n:'chargeUp.stock.name',en:'chargeUps.stock',max:3}]},
+    {id:'gun',maxAll:true,fields:[
+      {p:'gunUps.caliber',n:'gunUp.caliber.name',en:'caliber',max:10},{p:'gunUps.power',n:'gunUp.power.name',en:'power',max:10},{p:'gunUps.rate',n:'gunUp.rate.name',en:'rate',max:10},
+      {p:'gunUps.hold',n:'gunUp.hold.name',en:'hold',max:10},{p:'slotsOpen',t:'slots',en:'slotsOpen',min:1,max:6}]},
+    {id:'bank',note:'bankNote',fields:[
+      {p:'bank.6',n:'mat.iron',en:'iron',max:1e6},{p:'bank.14',n:'mat.nickel',en:'nickel',max:1e6},{p:'bank.15',n:'mat.titanium',en:'titanium',max:1e6},{p:'bank.7',n:'mat.gold',en:'gold',max:1e6},
+      {p:'bank.5',n:'mat.ice',en:'ice',max:1e6},{p:'bank.8',n:'mat.crystal',en:'crystal',max:1e6},{p:'bank.9',n:'mat.plasmite',en:'plasmite',max:1e6},{p:'bank.10',n:'mat.neutronium',en:'neutronium',max:1e6},
+      {p:'bank.11',n:'mat.darkMatter',en:'darkMatter',max:1e6},{p:'bank.12',n:'mat.antimatter',en:'antimatter',max:1e6},{p:'bank.16',n:'mat.strange',en:'strange',max:1e6}]}
+  ];
+  var TOOLS=['pickaxe','hammer','drill','laser','plasma','swarm','lance','slicer'];
+  function fname(f){return f.n?N(f.n):T(f.t)}
+
+  var raw=null,save=null,orig=null,origText='',origAt=0,wrapper=false,isSample=true,fileName='save.json',handle=null,lastMsg=null;
+
+  function getP(o,p){var k=p.split('.'),v=o;for(var i=0;i<k.length;i++){if(v==null)return undefined;v=v[k[i]]}return v}
+  function setP(o,p,val){var k=p.split('.'),v=o;for(var i=0;i<k.length-1;i++){if(v[k[i]]==null)return false;v=v[k[i]]}v[k[k.length-1]]=val;return true}
+  function fmt(n){return typeof n==='number'?n.toLocaleString('en-US'):String(n)}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function fieldDef(p){var r=null;GROUPS.forEach(function(g){(g.fields||[]).forEach(function(f){if(f.p===p)r=f})});return r}
+  function fmin(f){return f.min==null?0:f.min}
+
+  function sampleSave(){
+    return {v:1,at:0,account:'',world:0,save:{version:1,rev:7,seed:1337,day:1,relaxed:0,hard:false,credits:0,
+      bank:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],tools:['pickaxe'],tool:'pickaxe',toolsHad:[],toolUps:{power:0,rate:0,radius:0},charges:0,
+      gear:{shaped:0,rig:0,quake:0,singularity:0,beacon:0},chargeUps:{blast:0,stock:0},
+      skills:{air:0,cargo:0,compact:0,jet:0,legs:0,yield:0,buyers:0,luck:0,tether:0,scan:0,lamp:0,phones:0,nav:0,hop:0},
+      gunUps:{caliber:0,power:0,rate:0,hold:0},slotsOpen:1,play:{total:0}},ach:[],progress:{}};
+  }
+
+  /* ---------- Rendering ---------- */
+  function applyStatic(){
+    document.documentElement.lang=lang;
+    document.querySelectorAll('[data-i]').forEach(function(e){e.textContent=T(e.getAttribute('data-i'))});
+    document.querySelectorAll('[data-ih]').forEach(function(e){e.innerHTML=T(e.getAttribute('data-ih'))});
+    $('#uipartial').hidden=!!UI[lang];
+  }
+
+  function buildForm(){
+    var h='';
+    GROUPS.forEach(function(g){
+      h+='<div class="group" data-g="'+g.id+'"><div class="ghead"><h2>'+esc(T('g_'+g.id))+'</h2>';
+      if(g.maxAll)h+='<button type="button" class="ghost" data-maxall="'+g.id+'">'+esc(T('maxAll'))+'</button>';
+      h+='</div>';
+      if(g.note)h+='<p class="note" style="margin:0 0 6px">'+esc(T(g.note))+'</p>';
+      if(g.kind==='tools'){
+        h+='<div class="checks">';
+        TOOLS.forEach(function(id){h+='<label><input type="checkbox" data-tool="'+id+'"><span>'+esc(N('tool.'+id+'.name'))+'</span><code>'+id+'</code></label>'});
+        h+='</div>';
+      }else{
+        g.fields.forEach(function(f){
+          h+='<div class="field'+(f.wide?' wide':'')+'"><label for="f-'+f.p+'"><span>'+esc(fname(f))+'</span><code>'+esc(f.en)+'</code></label>'+
+             '<input type="number" id="f-'+f.p+'" data-p="'+f.p+'" min="'+fmin(f)+'" max="'+f.max+'" step="1" inputmode="numeric"><span class="row" style="gap:4px;flex-wrap:nowrap">';
+          if(f.presets)f.presets.forEach(function(v){h+='<button type="button" class="ghost max" data-set="'+f.p+'" data-v="'+v+'">'+(v>=1e9?'1B':v>=1e6?'1M':'100K')+'</button>'});
+          else h+='<button type="button" class="ghost max" data-set="'+f.p+'" data-v="'+f.max+'">'+esc(T('max'))+(f.max<1e5?' '+f.max:'')+'</button>';
+          h+='</span></div>';
+        });
+      }
+      h+='</div>';
+    });
+    $('#groups').innerHTML=h;
+  }
+
+  function sync(){
+    if(!save)return;
+    document.querySelectorAll('input[data-p]').forEach(function(inp){
+      var p=inp.getAttribute('data-p'),v=getP(save,p),row=inp.closest('.field');
+      if(v===undefined){inp.disabled=true;inp.value='';row.style.opacity='.45';row.title=T('noField')}
+      else{inp.disabled=false;row.style.opacity='';row.title='';if(document.activeElement!==inp)inp.value=v;inp.classList.toggle('changed',v!==getP(orig,p))}
+    });
+    var have=save.tools||[];
+    document.querySelectorAll('input[data-tool]').forEach(function(c){c.checked=have.indexOf(c.getAttribute('data-tool'))>-1;c.disabled=!Array.isArray(save.tools)});
+    output();
+  }
+
+  function setVal(p,val){
+    var f=fieldDef(p);if(!f)return;
+    val=Math.round(Number(val));if(!isFinite(val))val=fmin(f);
+    setP(save,p,Math.max(fmin(f),Math.min(f.max,val)));
+  }
+
+  function setTool(id,on){
+    if(!Array.isArray(save.tools))return;
+    var set=save.tools.filter(function(x){return x!==id});
+    if(on)set.push(id);
+    set.sort(function(a,b){var ia=TOOLS.indexOf(a),ib=TOOLS.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
+    if(set.indexOf('pickaxe')<0)set.unshift('pickaxe');
+    save.tools=set;
+    if(Array.isArray(save.toolsHad)){var had=save.toolsHad.filter(function(x){return x!==id});if(on)had.push(id);save.toolsHad=had}
+    if(save.tool&&set.indexOf(save.tool)<0)save.tool='pickaxe';
+  }
+
+  function build(){
+    var obj;
+    if(wrapper){obj=raw;obj.at=$('#bump').checked?Math.max(Date.now(),origAt)+600000:origAt}
+    else obj=save;
+    return JSON.stringify(obj);
+  }
+
+  function diffs(){
+    var out=[];
+    GROUPS.forEach(function(g){(g.fields||[]).forEach(function(f){var a=getP(orig,f.p),b=getP(save,f.p);if(a!==b)out.push([fname(f)+' · '+f.en,a,b])})});
+    var ta=(orig.tools||[]).join(', '),tb=(save.tools||[]).join(', ');
+    if(ta!==tb)out.push([T('g_tools'),ta,tb]);
+    return out;
+  }
+
+  function output(){
+    if(!save)return;
+    var d=diffs();
+    $('#diffbox').innerHTML=d.length?'<ul class="diff">'+d.map(function(x){return '<li><span>'+esc(x[0])+'</span><span class="from">'+esc(fmt(x[1]))+'</span><span>→</span><span class="to">'+esc(fmt(x[2]))+'</span></li>'}).join('')+'</ul>':'<p class="empty">'+esc(T('none'))+'</p>';
+    var json=build();
+    $('#out').value=json;
+    $('#bumprow').hidden=!wrapper;
+    $('#console').hidden=wrapper;
+    if(!wrapper)$('#cons').value="(()=>{const k='no-asteroids:save',j="+JSON.stringify(json)+";localStorage.setItem(k,j);addEventListener('pagehide',()=>localStorage.setItem(k,j));location.reload()})()";
+    $('#copy').disabled=$('#dl').disabled=isSample;
+      }
+
+  function folderId(account){
+    try{if(/^\d{17}$/.test(String(account))){var id=BigInt(account)-STEAM_BASE;if(id>0n)return id.toString()}}catch(e){}
+    return '';
+  }
+  function chips(){
+    if(!save)return;
+    var s=save,mode=s.hard?'hard':(s.relaxed>0?'relaxed':'contract');
+    var mins=s.play&&typeof s.play.total==='number'?Math.round(s.play.total/60):0;
+    var h=[[T('chipFormat'),wrapper?T('fmtCloud'):T('fmtLocal')],[T('chipMode'),N('menu.mode.'+mode)],[T('chipDay'),s.day],[T('chipPlayed'),T('minutes',{n:mins})]];
+    var fid=wrapper?folderId(raw.account):'';
+    if(fid)h.push([T('chipFolder'),'userdata\\'+fid]);
+    $('#chips').innerHTML=h.map(function(x){return '<span class="chip">'+esc(x[0])+' <strong>'+esc(x[1])+'</strong></span>'}).join('');
+  }
+
+  function message(){
+    var m=$('#msg'),parts=[];
+    if(lastMsg){parts.push('<div class="banner'+(lastMsg.kind==='err'?' err':'')+'">'+esc(T(lastMsg.key,lastMsg.vars))+'</div>')}
+    m.innerHTML=parts.join('');
+  }
+  function setMsg(kind,key,vars){lastMsg=key?{kind:kind,key:key,vars:vars}:null;message()}
+
+  function renderAll(){
+    applyStatic();buildForm();
+    var ps=$('#pscmd');ps.textContent=PS_CMD;
+    message();chips();if(save)sync();
+  }
+
+  /* ---------- Loading ---------- */
+  function load(text,name,sample){
+    var obj;
+    try{obj=JSON.parse(text)}catch(e){setMsg('err','errJson');return false}
+    if(obj&&typeof obj==='object'&&obj.v!==undefined&&obj.save===null){setMsg('err','errEmpty');return false}
+    var isW=obj&&typeof obj==='object'&&obj.save&&typeof obj.save==='object'&&typeof obj.v!=='undefined';
+    var isB=obj&&typeof obj==='object'&&typeof obj.version!=='undefined'&&obj.skills;
+    if(!isW&&!isB){setMsg('err','errFormat');return false}
+    raw=obj;wrapper=!!isW;save=isW?obj.save:obj;origAt=isW?(obj.at||0):0;origText=text;
+    orig=JSON.parse(JSON.stringify(save));isSample=!!sample;fileName=name||'save.json';
+    if(sample)setMsg('warn','sampleBanner');
+    else if(save.rev!==TESTED_REV)setMsg('warn','revWarn',{rev:save.rev});
+    else setMsg('','');
+    chips();sync();return true;
+  }
+  function readFile(f){if(!f)return;var r=new FileReader();r.onload=function(){handle=null;load(String(r.result),f.name,false)};r.readAsText(f)}
+
+  /* ---------- Output actions ---------- */
+  function toast(t){var e=$('#toast');e.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(function(){e.textContent=''},3000)}
+  function copyText(ta){
+    var text=ta.value;
+    function fb(){ta.focus();ta.select();try{document.execCommand('copy');toast(T('copied'))}catch(e){toast(T('copyFail'))}}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast(T('copied'))},fb)}else fb();
+  }
+  function saveBlob(name,text,type){
+    var blob=new Blob([text],{type:type||'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+  }
+
+  var PS_CMD="powershell -NoP -W Hidden -c \"Start-Process (((Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').SteamPath -replace '/','\\') + '\\userdata')\"";
+  /* ---------- Wiring ---------- */
+  function initLang(){
+    var codes=Object.keys(NAMES);
+    var rest=codes.filter(function(c){return UI_FIRST.indexOf(c)<0}).sort();
+    var order=UI_FIRST.concat(rest);
+    $('#lang').innerHTML=order.map(function(c){return '<option value="'+c+'">'+esc(NAMES[c]['lang.name'])+'</option>'}).join('');
+    var want='';
+    try{want=localStorage.getItem('na-editor-lang')||''}catch(e){}
+    if(!want||!NAMES[want]){
+      var n=(navigator.language||'en').toLowerCase();
+      if(/^zh-(tw|hk|mo|hant)/.test(n))want='zh-TW';
+      else if(n.indexOf('zh')===0)want='zh-CN';
+      else{
+        var exact=codes.filter(function(c){return c.toLowerCase()===n})[0];
+        var pre=codes.filter(function(c){return c.toLowerCase()===n.split('-')[0]})[0];
+        var pre2=codes.filter(function(c){return c.toLowerCase().split('-')[0]===n.split('-')[0]})[0];
+        want=exact||pre||pre2||'en';
+      }
+    }
+    lang=want;$('#lang').value=lang;
+  }
+
+  initLang();
+  renderAll();
+  $('#pick').addEventListener('click',function(){$('#file').click()});
+  $('#file').addEventListener('change',function(e){readFile(e.target.files[0])});
+  $('#lang').addEventListener('change',function(e){
+    lang=e.target.value;try{localStorage.setItem('na-editor-lang',lang)}catch(x){}
+    renderAll();
+  });
+  $('#parse').addEventListener('click',function(){var t=$('#paste').value.trim();if(!t){setMsg('err','errPaste');return}handle=null;load(t,'save.json',false)});
+  $('#sample').addEventListener('click',function(){handle=null;load(JSON.stringify(sampleSave()),'save.json',true)});
+  var drop=$('#drop');
+  ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
+  drop.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
+
+  $('#groups').addEventListener('input',function(e){
+    var t=e.target;if(!save)return;
+    if(t.matches('input[data-p]')){
+      if(t.value==='')return;
+      var f=fieldDef(t.getAttribute('data-p')),v=Math.round(Number(t.value));if(!isFinite(v))return;
+      setP(save,f.p,Math.max(fmin(f),Math.min(f.max,v)));
+      t.classList.toggle('changed',getP(save,f.p)!==getP(orig,f.p));output();
+    }else if(t.matches('input[data-tool]')){setTool(t.getAttribute('data-tool'),t.checked);sync()}
+  });
+  $('#groups').addEventListener('focusout',function(e){if(e.target.matches('input[data-p]'))sync()});
+  $('#groups').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b||!save)return;
+    if(b.hasAttribute('data-set')){setVal(b.getAttribute('data-set'),b.getAttribute('data-v'));sync()}
+    else if(b.hasAttribute('data-maxall')){
+      var g=GROUPS.filter(function(x){return x.id===b.getAttribute('data-maxall')})[0];
+      g.fields.forEach(function(f){if(getP(save,f.p)!==undefined)setVal(f.p,f.max)});sync();
+    }
+  });
+  $('#bump').addEventListener('change',output);
+  $('#copy').addEventListener('click',function(){copyText($('#out'))});
+  $('#copyc').addEventListener('click',function(){copyText($('#cons'))});
+  $('#dl').addEventListener('click',function(){try{saveBlob(fileName,$('#out').value);toast(T('dlSent'))}catch(e){toast(T('copyFail'))}});
+  $('#copyps').addEventListener('click',function(){copyText({value:PS_CMD,focus:function(){},select:function(){}})});
+
+  load(JSON.stringify(sampleSave()),'save.json',true);
+})();
+</script>
+
+</body>
+</html>
